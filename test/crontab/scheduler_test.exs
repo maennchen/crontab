@@ -5,6 +5,8 @@ defmodule Crontab.SchedulerTest do
 
   import Crontab.Scheduler
 
+  alias Crontab.CronExpression.Parser
+
   doctest Crontab.Scheduler
 
   test "check cron expression for year" do
@@ -24,15 +26,32 @@ defmodule Crontab.SchedulerTest do
   test "check cron expression for month" do
     assert get_next_run_date(
              %Crontab.CronExpression{month: [{:/, :*, 9}]},
-             ~N[2002-01-13 23:00:07]
-           ) == {:ok, ~N[2002-09-01 00:00:00]}
+             ~N[2002-02-13 23:00:07]
+           ) == {:ok, ~N[2002-10-01 00:00:00]}
   end
 
   test "check cron expression for day" do
     assert get_next_run_date(
              %Crontab.CronExpression{day: [{:/, :*, 16}]},
              ~N[2002-01-13 23:00:07]
-           ) == {:ok, ~N[2002-01-16 00:00:00]}
+           ) == {:ok, ~N[2002-01-17 00:00:00]}
+  end
+
+  test "*/n in the day and month fields steps from the first day and month" do
+    {:ok, every_other_day} = Parser.parse("0 0 */2 * *")
+
+    assert every_other_day |> get_next_run_dates(~N[2027-03-01 00:00:00]) |> Enum.take(3) ==
+             [~N[2027-03-01 00:00:00], ~N[2027-03-03 00:00:00], ~N[2027-03-05 00:00:00]]
+
+    {:ok, range} = Parser.parse("0 0 1-31/2 * *")
+
+    assert range |> get_next_run_dates(~N[2027-03-01 00:00:00]) |> Enum.take(3) ==
+             every_other_day |> get_next_run_dates(~N[2027-03-01 00:00:00]) |> Enum.take(3)
+
+    {:ok, every_fifth_month} = Parser.parse("0 0 1 */5 *")
+
+    assert every_fifth_month |> get_next_run_dates(~N[2027-03-01 00:00:00]) |> Enum.take(3) ==
+             [~N[2027-06-01 00:00:00], ~N[2027-11-01 00:00:00], ~N[2028-01-01 00:00:00]]
   end
 
   test "check cron expression for hour" do

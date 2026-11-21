@@ -210,7 +210,7 @@ defmodule Crontab.DateChecker do
          ambiguity_opts
        ) do
     if matches_specific_date?(interval, values, base, execution_date, ambiguity_opts) &&
-         rem(head_value, divider) == 0 do
+         rem(head_value - step_start(interval), divider) == 0 do
       true
     else
       matches_specific_date?(interval, tail_values, condition, execution_date, ambiguity_opts)
@@ -252,4 +252,10 @@ defmodule Crontab.DateChecker do
 
   defp get_interval_value(:month, %{month: month}), do: [month]
   defp get_interval_value(:year, %{year: year}), do: [year]
+
+  # `*/n` steps through the whole field starting at its first value, like a
+  # range does (`*/2` in the day field is `1-31/2`: 1, 3, 5, ...).
+  defp step_start(:day), do: 1
+  defp step_start(:month), do: 1
+  defp step_start(_interval), do: 0
 end
