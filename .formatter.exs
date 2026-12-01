@@ -1,3 +1,8 @@
+# SPDX-FileCopyrightText: 2018 JOSHMARTIN GmbH
+# SPDX-FileCopyrightText: 2018 Jonatan Männchen
+#
+# SPDX-License-Identifier: MIT
+
 [
   import_deps: [:stream_data],
   inputs: [

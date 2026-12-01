@@ -1,3 +1,14 @@
+# SPDX-FileCopyrightText: 2017 JOSHMARTIN GmbH
+# SPDX-FileCopyrightText: 2017 Jonatan Männchen
+# SPDX-FileCopyrightText: 2017 SK & T AG
+# SPDX-FileCopyrightText: 2021 Kian Meng Ang
+# SPDX-FileCopyrightText: 2023 Thomas Timmer
+# SPDX-FileCopyrightText: 2025 Sergei Maximov
+# SPDX-FileCopyrightText: 2025 shaolang
+# SPDX-FileCopyrightText: 2026 Jonáš Trantina
+#
+# SPDX-License-Identifier: MIT
+
 defmodule Crontab.CronExpression.Composer do
   @moduledoc """
   Generate from `%CronExpression{}` to `* * * * * *`.

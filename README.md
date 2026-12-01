@@ -1,3 +1,16 @@
+<!--
+SPDX-FileCopyrightText: 2016 JOSHMARTIN GmbH
+SPDX-FileCopyrightText: 2016 Jonatan Männchen
+SPDX-FileCopyrightText: 2016 SK & T AG
+SPDX-FileCopyrightText: 2018 Felipe Tuyama
+SPDX-FileCopyrightText: 2020 Grant Powell
+SPDX-FileCopyrightText: 2021 Kian Meng Ang
+SPDX-FileCopyrightText: 2021 Tyler Pachal
+SPDX-FileCopyrightText: 2023 Emiliano Jankowski
+
+SPDX-License-Identifier: MIT
+-->
+
 <picture style="margin-right: 15px; float: right;">
   <source
     media="(prefers-color-scheme: dark)"

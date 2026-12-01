@@ -1,3 +1,15 @@
+# SPDX-FileCopyrightText: 2016 JOSHMARTIN GmbH
+# SPDX-FileCopyrightText: 2016 Jonatan Männchen
+# SPDX-FileCopyrightText: 2016 SK & T AG
+# SPDX-FileCopyrightText: 2018 Kabie
+# SPDX-FileCopyrightText: 2018 Mat Trudel
+# SPDX-FileCopyrightText: 2021 Kian Meng Ang
+# SPDX-FileCopyrightText: 2023 Louis Matthijssen
+# SPDX-FileCopyrightText: 2025 Sergei Maximov
+# SPDX-FileCopyrightText: 2025 shaolang
+#
+# SPDX-License-Identifier: MIT
+
 defmodule Crontab.Scheduler do
   @moduledoc """
   This module provides the functionality to retrieve the next run date or the

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2025 Jonatan Männchen
+#
+# SPDX-License-Identifier: MIT
+
 on:
   push:
     branches:

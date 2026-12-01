@@ -1,3 +1,17 @@
+# SPDX-FileCopyrightText: 2016 JOSHMARTIN GmbH
+# SPDX-FileCopyrightText: 2016 Jonatan Männchen
+# SPDX-FileCopyrightText: 2016 SK & T AG
+# SPDX-FileCopyrightText: 2019 Alex Marandon
+# SPDX-FileCopyrightText: 2019 techgaun
+# SPDX-FileCopyrightText: 2020 pnezis
+# SPDX-FileCopyrightText: 2021 Kian Meng Ang
+# SPDX-FileCopyrightText: 2022 Thomas Timmer
+# SPDX-FileCopyrightText: 2024 shaolang
+# SPDX-FileCopyrightText: 2025 Sergei Maximov
+# SPDX-FileCopyrightText: 2026 Jonáš Trantina
+#
+# SPDX-License-Identifier: MIT
+
 defmodule Crontab.CronExpression.Parser do
   @moduledoc """
   Parse string like `* * * * * *` to a `%Crontab.CronExpression{}`.

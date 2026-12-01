@@ -1,3 +1,13 @@
+# SPDX-FileCopyrightText: 2016 JOSHMARTIN GmbH
+# SPDX-FileCopyrightText: 2016 Jonatan Männchen
+# SPDX-FileCopyrightText: 2016 SK & T AG
+# SPDX-FileCopyrightText: 2017 Lucas Charles
+# SPDX-FileCopyrightText: 2018 jjl
+# SPDX-FileCopyrightText: 2021 Kian Meng Ang
+# SPDX-FileCopyrightText: 2024 shaolang
+#
+# SPDX-License-Identifier: MIT
+
 defmodule Crontab.Mixfile do
   use Mix.Project
 

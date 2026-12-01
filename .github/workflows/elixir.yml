@@ -1,3 +1,9 @@
+# SPDX-FileCopyrightText: 2020 JOSHMARTIN GmbH
+# SPDX-FileCopyrightText: 2020 Jonatan Männchen
+# SPDX-FileCopyrightText: 2021 Kian Meng Ang
+#
+# SPDX-License-Identifier: MIT
+
 on:
   pull_request:
     branches:
