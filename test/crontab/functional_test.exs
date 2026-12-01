@@ -5,6 +5,7 @@ defmodule Crontab.FunctionalTest do
 
   alias Crontab.CronExpression.Composer
   alias Crontab.CronExpression.Parser
+  alias Crontab.Scheduler.NotFoundError
 
   tests_find_date = [
     # {To Parse, To Compose, Relative Date, Next Search Date, Previous Search Date, Matches Now}
@@ -127,8 +128,8 @@ defmodule Crontab.FunctionalTest do
 
       case @previous_search_date do
         :none ->
-          assert Crontab.Scheduler.get_previous_run_date(cron_expression, @start_date) ==
-                   {:error, "No compliant date was found for your interval."}
+          assert {:error, %NotFoundError{direction: :previous}} =
+                   Crontab.Scheduler.get_previous_run_date(cron_expression, @start_date)
 
         _ ->
           assert {:ok, previous_search_date} =
@@ -173,8 +174,8 @@ defmodule Crontab.FunctionalTest do
 
       case @previous_search_date do
         :none ->
-          assert Crontab.Scheduler.get_previous_run_date(cron_expression, @start_date) ==
-                   {:error, "No compliant date was found for your interval."}
+          assert {:error, %NotFoundError{direction: :previous}} =
+                   Crontab.Scheduler.get_previous_run_date(cron_expression, @start_date)
 
         _ ->
           assert Crontab.Scheduler.get_previous_run_date(cron_expression, @start_date) ==

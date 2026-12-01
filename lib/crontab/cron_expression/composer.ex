@@ -49,27 +49,22 @@ defmodule Crontab.CronExpression.Composer do
   end
 
   def compose(%CronExpression{} = cron_expression, opts) do
-    cron_expression
-    |> CronExpression.to_condition_list()
-    |> compose_interval(Map.new(opts))
-    |> Enum.join(" ")
+    seconds = if cron_expression.extended, do: [cron_expression.second], else: []
+    years = if Map.get(Map.new(opts), :skip_year, false), do: [], else: [cron_expression.year]
+
+    Enum.map_join(
+      seconds ++
+        [
+          cron_expression.minute,
+          cron_expression.hour,
+          cron_expression.day,
+          cron_expression.month,
+          cron_expression.weekday
+        ] ++ years,
+      " ",
+      fn conditions -> Enum.map_join(conditions, ",", &compose_condition/1) end
+    )
   end
-
-  @spec compose_interval(CronExpression.condition_list(), map) :: [binary]
-  defp compose_interval([{:year, _} | tail], %{skip_year: true} = opts) do
-    compose_interval(tail, opts)
-  end
-
-  defp compose_interval([{:ambiguity_opts, _} | tail], opts), do: compose_interval(tail, opts)
-
-  defp compose_interval([{_, conditions} | tail], opts) do
-    [
-      Enum.map_join(conditions, ",", fn condition -> compose_condition(condition) end)
-      | compose_interval(tail, opts)
-    ]
-  end
-
-  defp compose_interval([], _), do: []
 
   @spec compose_condition(CronExpression.value()) :: binary
   defp compose_condition(:*), do: "*"
