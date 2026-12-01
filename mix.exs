@@ -8,7 +8,7 @@ defmodule Crontab.Mixfile do
     [
       app: :crontab,
       version: @version,
-      elixir: "~> 1.15",
+      elixir: "~> 1.16",
       build_embedded: Mix.env() == :prod,
       start_permanent: Mix.env() == :prod,
       description: description(),
