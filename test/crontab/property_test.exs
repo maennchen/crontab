@@ -8,6 +8,7 @@ defmodule Crontab.PropertyTest do
 
   alias Crontab.CronExpression
   alias Crontab.CronExpression.Composer
+  alias Crontab.CronExpression.Describer
   alias Crontab.CronExpression.ParseError
   alias Crontab.CronExpression.Parser
   alias Crontab.DateChecker
@@ -35,6 +36,7 @@ defmodule Crontab.PropertyTest do
       case Parser.parse(string, extended) do
         {:ok, expression} ->
           assert is_binary(Composer.compose(expression))
+          assert is_binary(Describer.describe(expression))
           next = Scheduler.get_next_run_date(expression, ~N[2027-03-01 00:00:00])
           assert match?({:ok, %NaiveDateTime{}}, next) or match?({:error, %NotFoundError{}}, next)
 
@@ -44,6 +46,19 @@ defmodule Crontab.PropertyTest do
         {:error, %ParseError{message: message}} ->
           assert is_binary(message)
       end
+    end
+  end
+
+  property "every expression has a description" do
+    check all expression <- cron_expression(),
+              verbose <- boolean(),
+              use_24_hour_time_format <- boolean(),
+              max_runs: 1_000 do
+      description =
+        Describer.describe(expression, verbose: verbose, use_24_hour_time_format: use_24_hour_time_format)
+
+      assert is_binary(description)
+      assert description != ""
     end
   end
 

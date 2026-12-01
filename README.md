@@ -134,6 +134,18 @@ iex> Crontab.CronExpression.Composer.compose %Crontab.CronExpression{minute: [9,
 "9,4-6,*/9 * * * * *"
 ```
 
+### Describe Cron expressions
+
+The descriptions follow [cRonstrue](https://github.com/bradymholt/cRonstrue)
+and are only available in English.
+
+```elixir
+iex> Crontab.CronExpression.Describer.describe ~e[0 18 * * 0]
+"At 06:00 PM, only on Sunday"
+iex> Crontab.CronExpression.Describer.describe ~e[*/15 9-17 * * 1-5], use_24_hour_time_format: true
+"Every 15 minutes, between 09:00 and 17:59, Monday through Friday"
+```
+
 ## Copyright and License
 
 Copyright (c) 2016, SK & T AG, JOSHMARTIN GmbH, Jonatan Männchen
