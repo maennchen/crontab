@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Jonatan Männchen
+#
+# SPDX-License-Identifier: MIT
+
 defmodule Crontab.CronExpression.ParseError do
   @moduledoc """
   Error for a cron expression that `Crontab.CronExpression.Parser` can't parse.

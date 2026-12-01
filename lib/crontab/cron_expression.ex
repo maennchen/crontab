@@ -1,3 +1,13 @@
+# SPDX-FileCopyrightText: 2016 JOSHMARTIN GmbH
+# SPDX-FileCopyrightText: 2016 Jonatan Männchen
+# SPDX-FileCopyrightText: 2016 SK & T AG
+# SPDX-FileCopyrightText: 2021 Kian Meng Ang
+# SPDX-FileCopyrightText: 2025 Sergei Maximov
+# SPDX-FileCopyrightText: 2025 shaolang
+# SPDX-FileCopyrightText: 2026 Jonáš Trantina
+#
+# SPDX-License-Identifier: MIT
+
 defmodule Crontab.CronExpression do
   @moduledoc """
   The `Crontab.CronExpression` module / struct.

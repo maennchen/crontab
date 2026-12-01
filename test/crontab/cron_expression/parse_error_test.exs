@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Jonatan Männchen
+#
+# SPDX-License-Identifier: MIT
+
 defmodule Crontab.CronExpression.ParseErrorTest do
   use ExUnit.Case, async: true
 

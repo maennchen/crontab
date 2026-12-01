@@ -14,6 +14,13 @@ Rules.
 
 Erlang code.
 
+%% leex copies this section, with the license header, into the generated
+%% scanner.
+%%
+%% SPDX-FileCopyrightText: 2026 Jonatan Männchen
+%%
+%% SPDX-License-Identifier: MIT
+
 anno(Location, Chars) -> erl_anno:set_text(Chars, erl_anno:new(Location)).
 
 special([$@ | Name]) -> list_to_binary(string:lowercase(Name)).

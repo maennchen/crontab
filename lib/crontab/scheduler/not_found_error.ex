@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Jonatan Männchen
+#
+# SPDX-License-Identifier: MIT
+
 defmodule Crontab.Scheduler.NotFoundError do
   @moduledoc """
   Error for a search in `Crontab.Scheduler` that finds no matching date.

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Jonatan Männchen
+#
+# SPDX-License-Identifier: MIT
+
 defmodule Crontab.PropertyTest do
   use ExUnit.Case, async: true
   use ExUnitProperties

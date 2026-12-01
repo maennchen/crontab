@@ -1,3 +1,8 @@
+# SPDX-FileCopyrightText: 2022 JOSHMARTIN GmbH
+# SPDX-FileCopyrightText: 2022 Jonatan Männchen
+#
+# SPDX-License-Identifier: MIT
+
 version: 2
 updates:
   - package-ecosystem: mix
@@ -10,6 +15,8 @@ updates:
         applies-to: version-updates
         patterns:
           - "*"
+    cooldown:
+      default-days: 7
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
@@ -20,3 +27,5 @@ updates:
         applies-to: version-updates
         patterns:
           - "*"
+    cooldown:
+      default-days: 7

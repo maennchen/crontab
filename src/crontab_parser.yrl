@@ -1,3 +1,15 @@
+% SPDX-FileCopyrightText: 2026 Jonatan Männchen
+%
+% SPDX-License-Identifier: MIT
+
+% yecc writes the header into the generated parser.
+% REUSE-IgnoreStart
+Header
+"%% SPDX-FileCopyrightText: 2026 Jonatan Männchen"
+"%%"
+"%% SPDX-License-Identifier: MIT".
+% REUSE-IgnoreEnd
+
 %% Builds a tree that does not know the fields. Every node is
 %% {Type, {StartAnno, EndAnno}, ...}. EndAnno is the location after the last
 %% character. Crontab.CronExpression.Parser checks each field.

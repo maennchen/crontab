@@ -1,3 +1,14 @@
+# SPDX-FileCopyrightText: 2016 JOSHMARTIN GmbH
+# SPDX-FileCopyrightText: 2016 Jonatan Männchen
+# SPDX-FileCopyrightText: 2016 SK & T AG
+# SPDX-FileCopyrightText: 2019 Alex Marandon
+# SPDX-FileCopyrightText: 2019 techgaun
+# SPDX-FileCopyrightText: 2020 pnezis
+# SPDX-FileCopyrightText: 2024 shaolang
+# SPDX-FileCopyrightText: 2026 Jonáš Trantina
+#
+# SPDX-License-Identifier: MIT
+
 defmodule Crontab.CronExpression.ParserTest do
   @moduledoc false
 

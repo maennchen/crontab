@@ -1,3 +1,9 @@
+# SPDX-FileCopyrightText: 2017 JOSHMARTIN GmbH
+# SPDX-FileCopyrightText: 2017 Jonatan Männchen
+# SPDX-FileCopyrightText: 2017 SK & T AG
+#
+# SPDX-License-Identifier: MIT
+
 %{
   configs: [
     %{

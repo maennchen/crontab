@@ -1,3 +1,15 @@
+# SPDX-FileCopyrightText: 2016 JOSHMARTIN GmbH
+# SPDX-FileCopyrightText: 2016 Jonatan Männchen
+# SPDX-FileCopyrightText: 2016 SK & T AG
+# SPDX-FileCopyrightText: 2021 Kian Meng Ang
+# SPDX-FileCopyrightText: 2024 shaolang
+# SPDX-FileCopyrightText: 2025 Sergei Maximov
+# SPDX-FileCopyrightText: 2026 Gary Rennie
+# SPDX-FileCopyrightText: 2026 Jonáš Trantina
+# SPDX-FileCopyrightText: 2026 bardrop
+#
+# SPDX-License-Identifier: MIT
+
 defmodule Crontab.DateChecker do
   @moduledoc """
   This module is used to check a `Crontab.CronExpression` against a given date.

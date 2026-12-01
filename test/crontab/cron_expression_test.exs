@@ -1,3 +1,11 @@
+# SPDX-FileCopyrightText: 2017 JOSHMARTIN GmbH
+# SPDX-FileCopyrightText: 2017 Jonatan Männchen
+# SPDX-FileCopyrightText: 2017 SK & T AG
+# SPDX-FileCopyrightText: 2025 Sergei Maximov
+# SPDX-FileCopyrightText: 2025 shaolang
+#
+# SPDX-License-Identifier: MIT
+
 defmodule Crontab.CronExpressionTest do
   @moduledoc false
 

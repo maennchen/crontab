@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Jonatan Männchen
+#
+# SPDX-License-Identifier: MIT
+
+annotations:
+  - checks:
+      - fuzzing
+    reasons:
+      - reason: not-applicable # Elixir is memory safe
+  - checks:
+      - packaging
+    reasons:
+      - reason: not-supported # Using Hex.pm
