@@ -243,26 +243,27 @@ defmodule Crontab.CronExpression.Parser do
         clean_value(interval, "-" <> num)
 
       [min, max] ->
-        case {clean_value(interval, min), clean_value(interval, max)} do
-          {{:ok, min_value}, {:ok, max_value}}
-          when is_integer(min_value) and is_integer(max_value) ->
-            {:ok, {:-, min_value, max_value}}
-
-          {{:error, _} = error, _} ->
-            error
-
-          {_, {:error, _} = error} ->
-            error
-
-          {{:ok, min_value}, {:ok, max_value}}
-          when not is_integer(min_value) or not is_integer(max_value) ->
-            {:error, "Can't parse #{whole_string} as a range."}
-        end
+        build_range(whole_string, clean_value(interval, min), clean_value(interval, max))
 
       _ ->
         {:error, "Can't parse #{whole_string} as a range."}
     end
   end
+
+  @spec build_range(
+          binary,
+          {:ok, CronExpression.value()} | {:error, binary},
+          {:ok, CronExpression.value()} | {:error, binary}
+        ) :: {:ok, CronExpression.value()} | {:error, binary}
+  defp build_range(_whole_string, {:ok, min_value}, {:ok, max_value})
+       when is_integer(min_value) and is_integer(max_value), do: {:ok, {:-, min_value, max_value}}
+
+  defp build_range(_whole_string, {:error, _} = error, _max_result), do: error
+  defp build_range(_whole_string, _min_result, {:error, _} = error), do: error
+
+  defp build_range(whole_string, {:ok, min_value}, {:ok, max_value})
+       when not is_integer(min_value) or not is_integer(max_value),
+       do: {:error, "Can't parse #{whole_string} as a range."}
 
   defp tokenize(interval, :single_value, value) do
     clean_value(interval, value)
