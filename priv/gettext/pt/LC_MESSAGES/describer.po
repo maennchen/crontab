@@ -1,0 +1,256 @@
+# SPDX-FileCopyrightText: 2017 Brady Holt
+# SPDX-FileCopyrightText: 2026 Jonatan Männchen
+#
+# SPDX-License-Identifier: MIT
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: pt\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: lib/crontab/cron_expression/describer/english.ex:22
+#, elixir-autogen, icu-format
+msgctxt "at_reboot"
+msgid "{{Run once, at startup}}"
+msgstr "{{Executar uma vez, na inicialização}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:68
+#, elixir-autogen, icu-format
+msgctxt "at_x0"
+msgid "{{at {$x0}}}"
+msgstr ".input {$x1 :string}\n.match $x1\n1 {{à {$x0}}}\n* {{às {$x0}}}\n"
+
+#: lib/crontab/cron_expression/describer/english.ex:55
+#, elixir-autogen, icu-format
+msgctxt "at_x0_minutes_past_the_hour"
+msgid ".input {$x0 :string}\n.match $x0\n1 {{at {$x0} minute past the hour}}\n* {{at {$x0} minutes past the hour}}\n"
+msgstr "{{no minuto {$x0}}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:39
+#, elixir-autogen, icu-format
+msgctxt "at_x0_seconds_past_the_minute"
+msgid ".input {$x0 :string}\n.match $x0\n1 {{at {$x0} second past the minute}}\n* {{at {$x0} seconds past the minute}}\n"
+msgstr "{{no segundo {$x0}}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:67
+#, elixir-autogen, icu-format
+msgctxt "between_x0_and_x1"
+msgid "{{between {$x0} and {$x1}}}"
+msgstr "{{entre {$x0} e {$x1}}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:110
+#, elixir-autogen, icu-format
+msgctxt "comma_between_day_x0_and_x1_of_the_month"
+msgid "{{, between day {$x0} and {$x1} of the month}}"
+msgstr "{{, entre os dias {$x0} e {$x1} do mês}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:103
+#, elixir-autogen, icu-format
+msgctxt "comma_days_before_the_last_day_of_the_month"
+msgid ".input {$n :number}\n.match $n\none {{, {$x0} day before the last day of the month}}\n* {{, {$x0} days before the last day of the month}}\n"
+msgstr ".input {$n :number}\n.match $n\none {{, {$x0} dia antes do último dia do mês}}\n* {{, {$x0} dias antes do último dia do mês}}\n"
+
+#: lib/crontab/cron_expression/describer/english.ex:70
+#, elixir-autogen, icu-format
+msgctxt "comma_every_day"
+msgid "{{, every day}}"
+msgstr "{{, todos os dias}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:109
+#, elixir-autogen, icu-format
+msgctxt "comma_every_x0_days"
+msgid "{{, every {$x0} days in a month}}"
+msgstr "{{, a cada {$x0} dias}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:71
+#, elixir-autogen, icu-format
+msgctxt "comma_every_x0_days_of_the_week"
+msgid "{{, every {$x0} days of the week}}"
+msgstr "{{, a cada {$x0} dias da semana}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:87
+#, elixir-autogen, icu-format
+msgctxt "comma_every_x0_months"
+msgid "{{, every {$x0} months}}"
+msgstr "{{, a cada {$x0} meses}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:115
+#, elixir-autogen, icu-format
+msgctxt "comma_every_x0_years"
+msgid ".input {$n :number}\n.match $n\none {{, every {$x0} year}}\n* {{, every {$x0} years}}\n"
+msgstr ".input {$n :number}\n.match $n\none {{, todo ano}}\n* {{, a cada {$x0} anos}}\n"
+
+#: lib/crontab/cron_expression/describer/english.ex:114
+#, elixir-autogen, icu-format
+msgctxt "comma_on_day_x0_of_the_month"
+msgid "{{, on day {$x0} of the month}}"
+msgstr "{{, no dia {$x0} do mês}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:95
+#, elixir-autogen, icu-format
+msgctxt "comma_on_the_first_weekday_of_the_month"
+msgid "{{, on the first weekday of the month}}"
+msgstr "{{, no primeiro dia útil do mês}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:90
+#, elixir-autogen, icu-format
+msgctxt "comma_on_the_last_day_of_the_month"
+msgid "{{, on the last day of the month}}"
+msgstr "{{, no último dia do mês}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:91
+#, elixir-autogen, icu-format
+msgctxt "comma_on_the_last_weekday_of_the_month"
+msgid "{{, on the last weekday of the month}}"
+msgstr "{{, no último dia útil do mês}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:85
+#, elixir-autogen, icu-format
+msgctxt "comma_on_the_last_x0_of_the_month"
+msgid "{{, on the last {$x0} of the month}}"
+msgstr ".input {$x1 :string}\n.match $x1\n0L {{, no último {$x0} do mês}}\n6L {{, no último {$x0} do mês}}\n* {{, na última {$x0} do mês}}\n"
+
+#: lib/crontab/cron_expression/describer/english.ex:99
+#, elixir-autogen, icu-format
+msgctxt "comma_on_the_weekday_nearest_day_x0_of_the_month"
+msgid "{{, on the weekday nearest day {$x0} of the month}}"
+msgstr "{{, no dia útil mais próximo do dia {$x0} do mês}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:84
+#, elixir-autogen, icu-format
+msgctxt "comma_on_the_x0_of_the_month"
+msgid "{{, on the {$x0} of the month}}"
+msgstr "{{, {$x0} do mês}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:88
+#, elixir-autogen, icu-format
+msgctxt "comma_only_in_x0"
+msgid "{{, only in {$x0}}}"
+msgstr "{{, somente em {$x0}}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:89
+#, elixir-autogen, icu-format
+msgctxt "comma_only_in_year_x0"
+msgid "{{, only in {$x0}}}"
+msgstr "{{, somente em {$x0}}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:86
+#, elixir-autogen, icu-format
+msgctxt "comma_only_on_x0"
+msgid "{{, only on {$x0}}}"
+msgstr ".input {$x1 :string}\n.match $x1\n0 {{, somente no {$x0}}}\n6 {{, somente no {$x0}}}\n1 {{, somente na {$x0}}}\n2 {{, somente na {$x0}}}\n3 {{, somente na {$x0}}}\n4 {{, somente na {$x0}}}\n5 {{, somente na {$x0}}}\n* {{, somente {$x0}}}\n"
+
+#: lib/crontab/cron_expression/describer/english.ex:121
+#, elixir-autogen, icu-format
+msgctxt "comma_starting_x0"
+msgid "{{, starting {$x0}}}"
+msgstr "{{, começando {$x0}}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:72
+#, elixir-autogen, icu-format
+msgctxt "comma_x0_through_x1"
+msgid "{{, {$x0} through {$x1}}}"
+msgstr "{{, de {$x0} a {$x1}}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:25
+#, elixir-autogen, icu-format
+msgctxt "every_hour"
+msgid "{{every hour}}"
+msgstr "{{a cada hora}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:24
+#, elixir-autogen, icu-format
+msgctxt "every_minute"
+msgid "{{every minute}}"
+msgstr "{{a cada minuto}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:28
+#, elixir-autogen, icu-format
+msgctxt "every_minute_between_x0_and_x1"
+msgid "{{Every minute between {$x0} and {$x1}}}"
+msgstr "{{A cada minuto entre {$x0} e {$x1}}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:23
+#, elixir-autogen, icu-format
+msgctxt "every_second"
+msgid "{{every second}}"
+msgstr "{{a cada segundo}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:61
+#, elixir-autogen, icu-format
+msgctxt "every_x0_hours"
+msgid ".input {$n :number}\n.match $n\none {{every {$x0} hour}}\n* {{every {$x0} hours}}\n"
+msgstr ".input {$n :number}\n.match $n\none {{a cada hora}}\n* {{a cada {$x0} horas}}\n"
+
+#: lib/crontab/cron_expression/describer/english.ex:45
+#, elixir-autogen, icu-format
+msgctxt "every_x0_minutes"
+msgid ".input {$n :number}\n.match $n\none {{every {$x0} minute}}\n* {{every {$x0} minutes}}\n"
+msgstr ".input {$n :number}\n.match $n\none {{a cada minuto}}\n* {{a cada {$x0} minutos}}\n"
+
+#: lib/crontab/cron_expression/describer/english.ex:29
+#, elixir-autogen, icu-format
+msgctxt "every_x0_seconds"
+msgid ".input {$n :number}\n.match $n\none {{every {$x0} second}}\n* {{every {$x0} seconds}}\n"
+msgstr ".input {$n :number}\n.match $n\none {{a cada segundo}}\n* {{a cada {$x0} segundos}}\n"
+
+#: lib/crontab/cron_expression/describer/english.ex:122
+#, elixir-autogen, icu-format
+msgctxt "last_day"
+msgid "{{the last day}}"
+msgstr "{{no último dia}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:51
+#, elixir-autogen, icu-format
+msgctxt "minutes_x0_through_x1_past_the_hour"
+msgid "{{minutes {$x0} through {$x1} past the hour}}"
+msgstr "{{do minuto {$x0} ao {$x1} de cada hora}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:69
+#, elixir-autogen, icu-format
+msgctxt "on_the_hour"
+msgid "{{on the hour}}"
+msgstr "{{na hora cheia}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:75
+#, elixir-autogen, icu-format
+msgctxt "ordinal_x0"
+msgid ".input {$n :number select=exact}\n.match $n\n1 {{first}}\n2 {{second}}\n3 {{third}}\n4 {{fourth}}\n* {{fifth}}\n"
+msgstr ".input {$n :number select=exact}\n.input {$x1 :string}\n.match $n $x1\n1 0 {{no primeiro}}\n1 6 {{no primeiro}}\n1 * {{na primeira}}\n2 0 {{no segundo}}\n2 6 {{no segundo}}\n2 * {{na segunda}}\n3 0 {{no terceiro}}\n3 6 {{no terceiro}}\n3 * {{na terceira}}\n4 0 {{no quarto}}\n4 6 {{no quarto}}\n4 * {{na quarta}}\n* 0 {{no quinto}}\n* 6 {{no quinto}}\n* * {{na quinta}}\n"
+
+#: lib/crontab/cron_expression/describer/english.ex:35
+#, elixir-autogen, icu-format
+msgctxt "seconds_x0_through_x1_past_the_minute"
+msgid "{{seconds {$x0} through {$x1} past the minute}}"
+msgstr "{{do segundo {$x0} ao {$x1} de cada minuto}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:27
+#, elixir-autogen, icu-format
+msgctxt "space_and"
+msgid "{{ and}}"
+msgstr "{{ e}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:26
+#, elixir-autogen, icu-format
+msgctxt "at_time_x0"
+msgid "{{At {$x0}}}"
+msgstr ".input {$x1 :string}\n.match $x1\n1 {{À {$x0}}}\n* {{Às {$x0}}}\n"
+
+#: lib/crontab/cron_expression/describer/english.ex:74
+#, elixir-autogen, icu-format
+msgctxt "comma_year_x0_through_x1"
+msgid "{{, {$x0} through {$x1}}}"
+msgstr "{{, de {$x0} a {$x1}}}"
+
+#: lib/crontab/cron_expression/describer/english.ex:73
+#, elixir-autogen, icu-format
+msgctxt "x0_through_x1"
+msgid "{{{$x0} through {$x1}}}"
+msgstr "{{{$x0} a {$x1}}}"

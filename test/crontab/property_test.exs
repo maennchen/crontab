@@ -8,6 +8,7 @@ defmodule Crontab.PropertyTest do
 
   alias Crontab.CronExpression
   alias Crontab.CronExpression.Composer
+  alias Crontab.CronExpression.Describer
   alias Crontab.CronExpression.ParseError
   alias Crontab.CronExpression.Parser
   alias Crontab.DateChecker
@@ -24,6 +25,10 @@ defmodule Crontab.PropertyTest do
     year: 2000..2100
   }
 
+  @locales if Code.ensure_loaded?(Localize),
+             do: [:en, "en-GB", :da, :de, :es, :fr, :it, :nb, :nl, :pt, :sv],
+             else: [:en]
+
   property "composing and parsing an expression gives the same expression" do
     check all expression <- cron_expression(), max_runs: 500 do
       assert Parser.parse(Composer.compose(expression), expression.extended) == {:ok, expression}
@@ -35,6 +40,7 @@ defmodule Crontab.PropertyTest do
       case Parser.parse(string, extended) do
         {:ok, expression} ->
           assert is_binary(Composer.compose(expression))
+          assert is_binary(Describer.describe(expression, locale: :en))
           next = Scheduler.get_next_run_date(expression, ~N[2027-03-01 00:00:00])
           assert match?({:ok, %NaiveDateTime{}}, next) or match?({:error, %NotFoundError{}}, next)
 
@@ -44,6 +50,18 @@ defmodule Crontab.PropertyTest do
         {:error, %ParseError{message: message}} ->
           assert is_binary(message)
       end
+    end
+  end
+
+  property "every expression has a description" do
+    check all expression <- cron_expression(),
+              locale <- member_of(@locales),
+              verbose <- boolean(),
+              max_runs: 1_000 do
+      description = Describer.describe(expression, locale: locale, verbose: verbose)
+
+      assert is_binary(description)
+      assert description != ""
     end
   end
 

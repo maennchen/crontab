@@ -8,3 +8,8 @@
 import Config
 
 config :elixir, :time_zone_database, Tz.TimeZoneDatabase
+
+config :localize,
+  locale_cache_dir: Path.expand("../_build/localize", __DIR__),
+  supported_locales: [:en, :"en-GB", :da, :de, :es, :fr, :it, :nb, :nl, :pt, :sv],
+  allow_runtime_locale_download: true
