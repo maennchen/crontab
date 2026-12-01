@@ -6,6 +6,6 @@
   ],
   plugins: [Styler, DoctestFormatter],
   styler: [
-    minimum_supported_elixir_version: "1.15.0"
+    minimum_supported_elixir_version: "1.16.0"
   ]
 ]

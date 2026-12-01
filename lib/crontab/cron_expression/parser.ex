@@ -4,66 +4,68 @@ defmodule Crontab.CronExpression.Parser do
   """
 
   alias Crontab.CronExpression
+  alias Crontab.CronExpression.ParseError
 
-  @type result :: {:ok, CronExpression.t()} | {:error, binary}
+  @type result :: {:ok, CronExpression.t()} | {:error, ParseError.t()}
+
+  @typep span :: {:erl_anno.anno(), :erl_anno.anno()}
+  @typep error :: {:error, span, String.t()}
 
   @specials %{
-    reboot: %CronExpression{reboot: true},
-    yearly: %CronExpression{minute: [0], hour: [0], day: [1], month: [1]},
-    annually: %CronExpression{minute: [0], hour: [0], day: [1], month: [1]},
-    monthly: %CronExpression{minute: [0], hour: [0], day: [1]},
-    weekly: %CronExpression{minute: [0], hour: [0], weekday: [0]},
-    daily: %CronExpression{minute: [0], hour: [0]},
-    midnight: %CronExpression{minute: [0], hour: [0]},
-    hourly: %CronExpression{minute: [0]},
-    minutely: %CronExpression{},
-    secondly: %CronExpression{extended: true}
+    "reboot" => %CronExpression{reboot: true},
+    "yearly" => %CronExpression{minute: [0], hour: [0], day: [1], month: [1]},
+    "annually" => %CronExpression{minute: [0], hour: [0], day: [1], month: [1]},
+    "monthly" => %CronExpression{minute: [0], hour: [0], day: [1]},
+    "weekly" => %CronExpression{minute: [0], hour: [0], weekday: [0]},
+    "daily" => %CronExpression{minute: [0], hour: [0]},
+    "midnight" => %CronExpression{minute: [0], hour: [0]},
+    "hourly" => %CronExpression{minute: [0]},
+    "minutely" => %CronExpression{},
+    "secondly" => %CronExpression{extended: true}
   }
 
-  @intervals [
-    :minute,
-    :hour,
-    :day,
-    :month,
-    :weekday,
-    :year
-  ]
-
+  @intervals [:minute, :hour, :day, :month, :weekday, :year]
   @extended_intervals [:second | @intervals]
 
-  @second_values 0..59
-  @minute_values 0..59
-  @hour_values 0..23
-  @day_of_month_values 1..31
-  @day_of_month_offset_values 1..30
-
-  @weekday_values %{
-    MON: 1,
-    TUE: 2,
-    WED: 3,
-    THU: 4,
-    FRI: 5,
-    SAT: 6,
-    SUN: 7
+  @bounds %{
+    second: 0..59,
+    minute: 0..59,
+    hour: 0..23,
+    day: 1..31,
+    month: 1..12,
+    weekday: 0..7
   }
 
-  # Sunday can be represented by 0 or 7.
-  @full_weekday_values [0] ++ Map.values(@weekday_values)
+  @year_step_end 3000
+  @day_offset_values 1..30
+  @nth_weekday_values 1..5
 
-  @month_values %{
-    JAN: 1,
-    FEB: 2,
-    MAR: 3,
-    APR: 4,
-    MAY: 5,
-    JUN: 6,
-    JUL: 7,
-    AUG: 8,
-    SEP: 9,
-    OCT: 10,
-    NOV: 11,
-    DEC: 12
+  @weekday_names %{
+    "MON" => 1,
+    "TUE" => 2,
+    "WED" => 3,
+    "THU" => 4,
+    "FRI" => 5,
+    "SAT" => 6,
+    "SUN" => 7
   }
+
+  @month_names %{
+    "JAN" => 1,
+    "FEB" => 2,
+    "MAR" => 3,
+    "APR" => 4,
+    "MAY" => 5,
+    "JUN" => 6,
+    "JUL" => 7,
+    "AUG" => 8,
+    "SEP" => 9,
+    "OCT" => 10,
+    "NOV" => 11,
+    "DEC" => 12
+  }
+
+  @value_nodes [:word, :last, :last_weekday, :nearest_weekday, :last_of, :nth]
 
   @doc """
   Parse string like `* * * * * *` to a `%CronExpression{}`.
@@ -96,24 +98,37 @@ defmodule Crontab.CronExpression.Parser do
          on_ambiguity: []
        }}
 
-      iex> Crontab.CronExpression.Parser.parse("fooo")
-      {:error, "Can't parse fooo as minute."}
+      iex> {:error, error} = Crontab.CronExpression.Parser.parse("* 24 * * *")
+      ...> error.message
+      "24 is out of range for the hour field (0-23)."
+      iex> :erl_anno.column(error.anno)
+      3
 
   """
   @spec parse(binary, boolean, [CronExpression.ambiguity_opt()]) :: result
-  def parse(cron_expression, extended \\ false, ambiguity_opts \\ [])
+  def parse(cron_expression, extended \\ false, ambiguity_opts \\ []) do
+    base = %CronExpression{extended: extended, on_ambiguity: ambiguity_opts}
 
-  def parse("@" <> identifier, _, _) do
-    special(String.downcase(identifier))
-  end
+    with_result =
+      with {:ok, chars} <- to_chars(cron_expression),
+           {:ok, tokens} <- tokenize(chars),
+           {:ok, tree} <- parse_tokens(tokens) do
+        build(tree, chars, base)
+      end
 
-  def parse(cron_expression, is_extended, ambiguity_opts) do
-    format = if(is_extended, do: @extended_intervals, else: @intervals)
+    case with_result do
+      {:ok, %CronExpression{} = result} ->
+        {:ok, result}
 
-    interpret(String.split(cron_expression, " "), format, %CronExpression{
-      extended: is_extended,
-      on_ambiguity: ambiguity_opts
-    })
+      {:error, {anno, end_anno}, message} ->
+        {:error,
+         ParseError.exception(
+           message: message,
+           expression: cron_expression,
+           location: :erl_anno.location(anno),
+           end_location: :erl_anno.location(end_anno)
+         )}
+    end
   end
 
   @doc """
@@ -146,393 +161,310 @@ defmodule Crontab.CronExpression.Parser do
       }
 
       iex> Crontab.CronExpression.Parser.parse!("fooo")
-      ** (RuntimeError) Can't parse fooo as minute.
+      ** (Crontab.CronExpression.ParseError) 1:1: fooo is not valid in the minute field.
 
   """
   @spec parse!(binary, boolean, [CronExpression.ambiguity_opt()]) :: CronExpression.t()
   def parse!(cron_expression, extended \\ false, ambiguity_opts \\ []) do
     case parse(cron_expression, extended, ambiguity_opts) do
       {:ok, result} -> result
-      {:error, error} -> raise error
+      {:error, %ParseError{} = error} -> raise error
     end
   end
 
-  @spec interpret([binary], [CronExpression.interval()], CronExpression.t()) ::
-          {:ok, CronExpression.t()} | {:error, binary}
-  defp interpret(
-         [head_format | tail_format],
-         [head_expression | tail_expression],
-         cron_expression
-       ) do
-    conditions = interpret(head_expression, head_format)
+  @spec to_chars(binary) :: {:ok, charlist} | error
+  defp to_chars(cron_expression) do
+    case :unicode.characters_to_list(cron_expression) do
+      chars when is_list(chars) ->
+        {:ok, chars}
 
-    case conditions do
-      {:ok, ok_conditions} ->
-        patched_cron_expression = Map.put(cron_expression, head_expression, ok_conditions)
-        interpret(tail_format, tail_expression, patched_cron_expression)
+      {:error, valid, _rest} ->
+        invalid_encoding(valid)
 
-      _ ->
-        conditions
+      {:incomplete, valid, _rest} ->
+        invalid_encoding(valid)
     end
   end
 
-  defp interpret([], _, cron_expression), do: {:ok, cron_expression}
-  defp interpret(_, [], _), do: {:error, "The Cron Format String contains too many parts."}
+  @spec invalid_encoding(charlist) :: error
+  defp invalid_encoding(valid) do
+    column = length(valid) + 1
+    location = :erl_anno.new({1, column})
+    {:error, {location, location}, "The expression is not valid UTF-8."}
+  end
 
-  @spec interpret(CronExpression.interval(), binary) ::
-          {:ok, [CronExpression.value()]} | {:error, binary}
-  defp interpret(interval, format) do
-    parts = String.split(format, ",")
-    tokens = Enum.map(parts, fn part -> tokenize(interval, part) end)
+  @spec tokenize(charlist) :: {:ok, [tuple]} | error
+  defp tokenize(chars) do
+    case chars |> Enum.map(&tab_to_space/1) |> :crontab_lexer.string({1, 1}) do
+      {:ok, raw_tokens, _end_location} ->
+        {:ok, raw_tokens |> Enum.flat_map(&split_word/1) |> trim_separators()}
 
-    if get_failed_token(tokens) do
-      get_failed_token(tokens)
-    else
-      {:ok, Enum.map(tokens, fn {:ok, token} -> token end)}
+      {:error, {location, :crontab_lexer, {:illegal, illegal}}, _end_location} ->
+        {:error, span(illegal, location), "Unexpected #{inspect(List.to_string(illegal))}."}
     end
   end
 
-  @spec get_failed_token([{:error, binary}] | CronExpression.value()) :: {:error, binary} | nil
-  defp get_failed_token(tokens) do
-    Enum.find(tokens, fn token ->
-      case token do
-        {:error, _} -> true
-        _ -> false
-      end
-    end)
+  # Leex moves a tab to the next tab stop and misses the stop by one column
+  # in some positions. A space is always one column.
+  @spec tab_to_space(char) :: char
+  defp tab_to_space(?\t), do: ?\s
+  defp tab_to_space(char), do: char
+
+  @spec trim_separators([tuple]) :: [tuple]
+  defp trim_separators(tokens) do
+    tokens
+    |> Enum.drop_while(&match?({:sep, _}, &1))
+    |> Enum.reverse()
+    |> Enum.drop_while(&match?({:sep, _}, &1))
+    |> Enum.reverse()
   end
 
-  @spec tokenize(CronExpression.interval(), binary) ::
-          {:ok, CronExpression.value()} | {:error, binary}
-  defp tokenize(_, "*"), do: {:ok, :*}
+  # Letters lex as one word because leex has no case-insensitive rules.
+  # `LW` and a weekday name followed by `L` (such as `FRIL`) hold more than one
+  # token.
+  @spec split_word(tuple) :: [tuple]
+  defp split_word({:word, anno, chars}) do
+    {line, column} = location = :erl_anno.location(anno)
 
-  defp tokenize(interval, other) do
-    cond do
-      String.contains?(other, "/") -> tokenize(interval, :complex_divider, other)
-      Regex.match?(~r/^L-\d+$/, other) -> tokenize(interval, :L, other)
-      Regex.match?(~r/^.+-.+$/, other) -> tokenize(interval, :-, other)
-      true -> tokenize(interval, :single_value, other)
+    case {chars, String.upcase(List.to_string(chars))} do
+      {[_l], "L"} ->
+        [{:L, anno}]
+
+      {[_w], "W"} ->
+        [{:W, anno}]
+
+      {[l, w], "LW"} ->
+        [{:L, anno([l], location)}, {:W, anno([w], {line, column + 1})}]
+
+      {[a, b, c, l], <<name::binary-size(3), "L">>} when is_map_key(@weekday_names, name) ->
+        [{:word, anno([a, b, c], location), name}, {:L, anno([l], {line, column + 3})}]
+
+      {_chars, word} ->
+        [{:word, anno, word}]
     end
   end
 
-  @spec tokenize(CronExpression.interval(), :L, binary) ::
-          {:ok, CronExpression.value()} | {:error, binary}
-  defp tokenize(:day, :L, whole_string) do
-    ["L", arg] = String.split(whole_string, "-")
+  defp split_word(token), do: [token]
 
-    case clean_integer_within_range(
-           arg,
-           "day of month offset",
-           @day_of_month_offset_values
-         ) do
-      {:ok, value} -> {:ok, {:offset, value}}
-      {:error, _} = error -> error
-    end
-  end
+  # Without tokens, yecc has no location for the end of the expression.
+  @spec parse_tokens([tuple]) :: {:ok, tuple} | error
+  defp parse_tokens([]), do: end_of_expression({1, 1})
 
-  defp tokenize(_interval, :L, whole_string) do
-    {:error, "Offset #{whole_string} is only supported for a day."}
-  end
+  defp parse_tokens(tokens) do
+    case :crontab_parser.parse(tokens) do
+      {:ok, tree} ->
+        {:ok, tree}
 
-  @spec tokenize(CronExpression.interval(), :- | :single_value | :complex_divider, binary) ::
-          {:ok, CronExpression.value()} | {:error, binary}
-  defp tokenize(interval, :-, whole_string) do
-    case String.split(whole_string, "-") do
-      # negative number given in complex_divider
-      ["", num] ->
-        clean_value(interval, "-" <> num)
-
-      [min, max] ->
-        build_range(whole_string, clean_value(interval, min), clean_value(interval, max))
-
-      _ ->
-        {:error, "Can't parse #{whole_string} as a range."}
-    end
-  end
-
-  @spec build_range(
-          binary,
-          {:ok, CronExpression.value()} | {:error, binary},
-          {:ok, CronExpression.value()} | {:error, binary}
-        ) :: {:ok, CronExpression.value()} | {:error, binary}
-  defp build_range(_whole_string, {:ok, min_value}, {:ok, max_value})
-       when is_integer(min_value) and is_integer(max_value), do: {:ok, {:-, min_value, max_value}}
-
-  defp build_range(_whole_string, {:error, _} = error, _max_result), do: error
-  defp build_range(_whole_string, _min_result, {:error, _} = error), do: error
-
-  defp build_range(whole_string, {:ok, min_value}, {:ok, max_value})
-       when not is_integer(min_value) or not is_integer(max_value),
-       do: {:error, "Can't parse #{whole_string} as a range."}
-
-  defp tokenize(interval, :single_value, value) do
-    clean_value(interval, value)
-  end
-
-  defp tokenize(interval, :complex_divider, value) do
-    case String.split(value, "/") do
-      [base, divider] -> tokenize_step(interval, base, divider)
-      [_base, _divider, _extra | _rest] -> {:error, "Can't parse #{value} as a step."}
-    end
-  end
-
-  @spec tokenize_step(CronExpression.interval(), binary, binary) ::
-          {:ok, CronExpression.value()} | {:error, binary}
-  defp tokenize_step(interval, base, divider) do
-    # Range increments apply to *, positive single integers, or ranges in <start>-<end> format
-    range_tokenization_result = tokenize(interval, :-, base)
-    other_tokenization_result = tokenize(interval, base)
-    integer_divider = Integer.parse(divider, 10)
-
-    case {range_tokenization_result, other_tokenization_result, integer_divider} do
-      # Invalid increment
-      {_, _, :error} ->
-        {:error, "Can't parse #{divider} as increment."}
-
-      {_, _, {_clean_divider, remainder}} when remainder != "" ->
-        {:error, "Can't parse #{divider} as increment."}
-
-      # Zero or negative increment
-      {_, _, {clean_divider, ""}} when clean_divider <= 0 ->
-        {:error, "Can't parse #{divider} as increment."}
-
-      # Found range in <start>-<end> format
-      {{:ok, clean_base}, _, {clean_divider, ""}} ->
-        {:ok, {:/, clean_base, clean_divider}}
-
-      # Found star (*) range
-      {{:error, _}, {:ok, :*}, {clean_divider, ""}} ->
-        {:ok, {:/, :*, clean_divider}}
-
-      # Found single simple integer
-      {{:error, _}, {:ok, num}, {clean_divider, ""}} when is_integer(num) ->
-        max_value = max_value_for_interval(interval)
-        tokenize(interval, :complex_divider, "#{num}-#{max_value}/#{clean_divider}")
-
-      {{:error, _}, {:ok, non_integer_base}, {_clean_divider, ""}}
-      when not is_integer(non_integer_base) ->
-        {:error, "Can't parse #{base} as the start of a step."}
-
-      # No valid range or single postive integer found
-      {{:error, _} = error, _, _} ->
-        error
-    end
-  end
-
-  @spec max_value_for_interval(interval :: atom()) :: integer()
-  defp max_value_for_interval(interval) do
-    case interval do
-      :second -> last_num_in_range(@second_values)
-      :minute -> last_num_in_range(@minute_values)
-      :hour -> last_num_in_range(@hour_values)
-      :day -> last_num_in_range(@day_of_month_values)
-      :month -> @month_values |> Map.values() |> Enum.reduce(&max/2)
-      :weekday -> @weekday_values |> Map.values() |> Enum.reduce(&max/2)
-      :year -> 3000
-    end
-  end
-
-  @spec last_num_in_range(Range.t()) :: Range.limit()
-  defp last_num_in_range(range) do
-    range
-    |> Enum.to_list()
-    |> List.last()
-  end
-
-  @spec clean_value(CronExpression.interval(), binary) ::
-          {:ok, CronExpression.value()} | {:error, binary}
-
-  defp clean_value(:second, value) do
-    clean_integer_within_range(value, "second", @second_values)
-  end
-
-  defp clean_value(:minute, value) do
-    clean_integer_within_range(value, "minute", @minute_values)
-  end
-
-  defp clean_value(:hour, value) do
-    clean_integer_within_range(value, "hour", @hour_values)
-  end
-
-  defp clean_value(:weekday, "L"), do: {:ok, 7}
-
-  defp clean_value(:weekday, value) do
-    # Sunday can be represented by 0 or 7
-    cond do
-      String.match?(value, ~r/L$/) ->
-        parse_last_week_day(value)
-
-      String.match?(value, ~r/#\d+$/) ->
-        parse_nth_week_day(value)
-
-      true ->
-        case parse_week_day(value) do
-          {:ok, number} ->
-            check_within_range(number, "day of week", @full_weekday_values)
-
-          error ->
-            error
+      {:error, {location, :crontab_parser, _message}} ->
+        case Enum.find(tokens, &(:erl_anno.location(elem(&1, 1)) == location)) do
+          nil -> end_of_expression(location)
+          token -> unexpected_token(token)
         end
     end
   end
 
-  defp clean_value(:month, "L"), do: {:ok, 12}
+  @spec end_of_expression(:erl_anno.location()) :: error
+  defp end_of_expression(location) do
+    anno = :erl_anno.new(location)
+    {:error, {anno, anno}, "Unexpected end of expression."}
+  end
 
-  defp clean_value(:month, value) do
-    error_message = "Can't parse #{value} as month."
+  @spec unexpected_token(tuple) :: error
 
-    result =
-      case {fetch_month_value(String.upcase(value)), Integer.parse(value, 10)} do
-        # No valid month string or integer
-        {:error, :error} -> {:error, error_message}
-        # Month specified as string
-        {{:ok, number}, :error} -> {:ok, number}
-        # Month specified as integer
-        {:error, {number, ""}} -> {:ok, number}
-        # Integer is followed by an unwanted trailing string
-        {:error, {_number, _remainder}} -> {:error, error_message}
-      end
+  defp unexpected_token({:sep, anno}) do
+    {:error, {anno, end_anno(anno)}, "Unexpected whitespace."}
+  end
 
-    case result do
-      {:ok, number} ->
-        month_numbers = Map.values(@month_values)
-        check_within_range(number, "month", month_numbers)
+  defp unexpected_token(token) do
+    anno = elem(token, 1)
+    text = :erl_anno.text(anno)
+    {:error, {anno, end_anno(anno)}, "Unexpected #{inspect(List.to_string(text))}."}
+  end
 
-      error ->
-        error
+  @spec build(tuple, charlist, CronExpression.t()) :: {:ok, CronExpression.t()} | error
+  defp build({:special, span, name}, chars, _base) do
+    case Map.fetch(@specials, name) do
+      {:ok, cron_expression} -> {:ok, cron_expression}
+      :error -> {:error, span, "#{text(chars, span)} is not a known special expression."}
     end
   end
 
-  defp clean_value(:day, "L"), do: {:ok, :L}
-  defp clean_value(:day, "LW"), do: {:ok, {:W, :L}}
+  defp build({:fields, fields}, chars, base) do
+    intervals = if base.extended, do: @extended_intervals, else: @intervals
+    max_fields = length(intervals)
 
-  defp clean_value(:day, value) do
-    if String.match?(value, ~r/W$/) do
-      day = binary_part(value, 0, byte_size(value) - 1)
+    if length(fields) > max_fields do
+      {:field, {extra_start, _}, _} = Enum.at(fields, max_fields)
+      {:field, {_, extra_end}, _} = List.last(fields)
 
-      with {number, ""} <- Integer.parse(day, 10),
-           {:ok, number} <- check_within_range(number, "day of month", @day_of_month_values) do
-        {:ok, {:W, number}}
-      else
-        {:error, reason} ->
-          {:error, reason}
-
-        {number, _remainder} when is_integer(number) ->
-          {:error, "Can't parse #{value} as interval day."}
-
-        :error ->
-          {:error, "Can't parse #{value} as interval day."}
-      end
+      {:error, {extra_start, extra_end},
+       "Too many fields. The expression can have at most #{max_fields} fields."}
     else
-      clean_integer_within_range(value, "day of month", @day_of_month_values)
+      intervals |> Enum.zip(fields) |> fields(chars, base)
     end
   end
 
-  defp clean_value(interval, value) do
-    case Integer.parse(value, 10) do
-      {number, ""} ->
-        {:ok, number}
+  @spec fields([{CronExpression.interval(), tuple}], charlist, CronExpression.t()) ::
+          {:ok, CronExpression.t()} | error
+  defp fields([], _chars, cron_expression), do: {:ok, cron_expression}
 
-      _ ->
-        {:error, "Can't parse " <> value <> " as interval " <> Atom.to_string(interval) <> "."}
+  defp fields([{interval, {:field, _span, items}} | rest], chars, cron_expression) do
+    with {:ok, values} <- items(interval, items, chars) do
+      fields(rest, chars, Map.put(cron_expression, interval, values))
     end
   end
 
-  @spec clean_integer_within_range(binary, binary, Range.t()) ::
-          {:ok, CronExpression.value()} | {:error, binary}
-  defp clean_integer_within_range(value, field_name, valid_values) do
-    case Integer.parse(value, 10) do
-      {number, ""} ->
-        check_within_range(number, field_name, valid_values)
+  @spec items(CronExpression.interval(), [tuple], charlist) ::
+          {:ok, [CronExpression.value()]} | error
+  defp items(_interval, [], _chars), do: {:ok, []}
 
-      _ ->
-        {:error, "Can't parse #{value} as #{field_name}."}
+  defp items(interval, [item | rest], chars) do
+    with {:ok, value} <- item(interval, item, chars),
+         {:ok, values} <- items(interval, rest, chars) do
+      {:ok, [value | values]}
     end
   end
 
-  @spec check_within_range(number, binary, Enum.t()) ::
-          {:ok, CronExpression.value()} | {:error, binary}
-  defp check_within_range(number, field_name, valid_values) do
-    if number in valid_values do
+  @spec item(CronExpression.interval(), tuple, charlist) :: {:ok, CronExpression.value()} | error
+  defp item(_interval, {:all, _span}, _chars), do: {:ok, :*}
+
+  defp item(:day, {:range, _span, {:last, _}, {:int, offset_span, offset}}, _chars) do
+    if offset in @day_offset_values do
+      {:ok, {:offset, offset}}
+    else
+      {:error, offset_span,
+       "#{offset} is out of range for the offset from the last day (#{range_text(@day_offset_values)})."}
+    end
+  end
+
+  defp item(interval, {:range, span, {:last, _}, _to}, chars) do
+    {:error, span, "#{text(chars, span)} is not valid in the #{interval} field."}
+  end
+
+  defp item(interval, {:range, _span, from, to}, chars) do
+    with {:ok, from} <- scalar(interval, from, :range, chars),
+         {:ok, to} <- scalar(interval, to, :range, chars) do
+      {:ok, {:-, from, to}}
+    end
+  end
+
+  defp item(_interval, {:step, _span, _base, {:int, divider_span, 0}}, _chars) do
+    {:error, divider_span, "Step 0 is not valid. Use a step of 1 or more."}
+  end
+
+  defp item(interval, {:step, _span, base, {:int, _divider_span, divider}}, chars) do
+    with {:ok, base} <- step_base(interval, base, chars) do
+      {:ok, {:/, base, divider}}
+    end
+  end
+
+  defp item(interval, value, chars), do: value(interval, value, chars)
+
+  @spec step_base(CronExpression.interval(), tuple, charlist) ::
+          {:ok, CronExpression.value()} | error
+  defp step_base(_interval, {:all, _span}, _chars), do: {:ok, :*}
+
+  defp step_base(interval, {:range, _span, from, to}, chars) do
+    with {:ok, from} <- scalar(interval, from, :step, chars),
+         {:ok, to} <- scalar(interval, to, :step, chars) do
+      {:ok, {:-, from, to}}
+    end
+  end
+
+  defp step_base(interval, value, chars) do
+    with {:ok, from} <- scalar(interval, value, :step, chars) do
+      {:ok, {:-, from, step_end(interval)}}
+    end
+  end
+
+  @spec value(CronExpression.interval(), tuple, charlist) :: {:ok, CronExpression.value()} | error
+  defp value(:day, {:last, _span}, _chars), do: {:ok, :L}
+  defp value(:day, {:last_weekday, _span}, _chars), do: {:ok, {:W, :L}}
+
+  defp value(:day, {:nearest_weekday, _span, day}, chars) do
+    with {:ok, day} <- scalar(:day, day, :value, chars), do: {:ok, {:W, day}}
+  end
+
+  defp value(:weekday, {:last_of, _span, weekday}, chars) do
+    with {:ok, weekday} <- scalar(:weekday, weekday, :value, chars), do: {:ok, {:L, weekday}}
+  end
+
+  defp value(:weekday, {:nth, _span, weekday, {:int, n_span, n}}, chars) do
+    with {:ok, weekday} <- scalar(:weekday, weekday, :value, chars) do
+      if n in @nth_weekday_values do
+        {:ok, {:"#", weekday, n}}
+      else
+        {:error, n_span,
+         "#{n} is out of range for the weekday occurrence (#{range_text(@nth_weekday_values)})."}
+      end
+    end
+  end
+
+  defp value(interval, value, chars), do: scalar(interval, value, :value, chars)
+
+  @spec scalar(CronExpression.interval(), tuple, :value | :range | :step, charlist) ::
+          {:ok, integer} | error
+  defp scalar(:year, {:int, _span, number}, _context, _chars), do: {:ok, number}
+
+  defp scalar(interval, {:int, span, number}, _context, _chars) do
+    bounds = Map.fetch!(@bounds, interval)
+
+    if number in bounds do
       {:ok, number}
     else
-      {:error, "Can't parse #{number} as #{field_name}."}
+      {:error, span,
+       "#{number} is out of range for the #{interval} field (#{range_text(bounds)})."}
     end
   end
 
-  @spec parse_week_day(binary) :: {:ok, CronExpression.value()} | {:error, binary}
-  defp parse_week_day(value) do
-    error_message = "Can't parse #{value} as day of week."
+  defp scalar(:month, {:word, _span, name}, _context, _chars) when is_map_key(@month_names, name),
+    do: {:ok, Map.fetch!(@month_names, name)}
 
-    case {fetch_weekday_value(String.upcase(value)), Integer.parse(value, 10)} do
-      {:error, :error} -> {:error, error_message}
-      {{:ok, number}, :error} -> {:ok, number}
-      {:error, {number, ""}} -> {:ok, number}
-      {:error, {_number, _remainder}} -> {:error, error_message}
-    end
+  defp scalar(:weekday, {:word, _span, name}, _context, _chars)
+       when is_map_key(@weekday_names, name),
+       do: {:ok, Map.fetch!(@weekday_names, name)}
+
+  defp scalar(:month, {:last, _span}, _context, _chars), do: {:ok, 12}
+  defp scalar(:weekday, {:last, _span}, _context, _chars), do: {:ok, 7}
+
+  defp scalar(interval, node, context, chars) when elem(node, 0) in @value_nodes do
+    span = elem(node, 1)
+
+    {:error, span,
+     "#{text(chars, span)} is not valid#{context_text(context)} in the #{interval} field."}
   end
 
-  @spec parse_last_week_day(binary) :: {:ok, CronExpression.value()} | {:error, binary}
-  defp parse_last_week_day(value) do
-    case parse_week_day(binary_part(value, 0, byte_size(value) - 1)) do
-      {:ok, value} ->
-        case check_within_range(value, "day of week", @full_weekday_values) do
-          {:ok, number} -> {:ok, {:L, number}}
-          error -> error
-        end
+  @spec context_text(:value | :range | :step) :: String.t()
+  defp context_text(:value), do: ""
+  defp context_text(:range), do: " in a range"
+  defp context_text(:step), do: " in a step"
 
-      {:error, _} = error ->
-        error
-    end
+  @spec step_end(CronExpression.interval()) :: integer
+  defp step_end(:year), do: @year_step_end
+  defp step_end(interval), do: @bounds |> Map.fetch!(interval) |> Enum.max()
+
+  @spec range_text(Range.t()) :: String.t()
+  defp range_text(first..last//1), do: "#{first}-#{last}"
+
+  @spec text(charlist, span) :: String.t()
+  defp text(chars, {anno, end_anno}) do
+    first = :erl_anno.column(anno)
+    last = :erl_anno.column(end_anno)
+
+    chars
+    |> Enum.slice((first - 1)..(last - 2)//1)
+    |> List.to_string()
   end
 
-  @spec parse_nth_week_day(binary) :: {:ok, CronExpression.value()} | {:error, binary}
-  defp parse_nth_week_day(value) do
-    [weekday, n] = String.split(value, "#")
+  @spec anno(charlist, :erl_anno.location()) :: :erl_anno.anno()
+  defp anno(chars, location), do: :erl_anno.set_text(chars, :erl_anno.new(location))
 
-    case parse_week_day(weekday) do
-      {:ok, value} ->
-        {n_int, ""} = Integer.parse(n)
-
-        case check_within_range(value, "day of week", @full_weekday_values) do
-          {:ok, number} ->
-            {:ok, {:"#", number, n_int}}
-
-          error ->
-            error
-        end
-
-      {:error, _} = error ->
-        error
-    end
+  @spec span(charlist, :erl_anno.location()) :: span
+  defp span(chars, location) do
+    anno = anno(chars, location)
+    {anno, end_anno(anno)}
   end
 
-  @spec fetch_weekday_value(binary) :: {:ok, integer} | :error
-  Enum.map(@weekday_values, fn {weekday, weekday_number} ->
-    defp fetch_weekday_value(unquote(to_string(weekday))) do
-      {:ok, unquote(weekday_number)}
-    end
-  end)
-
-  defp fetch_weekday_value(_), do: :error
-
-  @spec fetch_month_value(binary) :: {:ok, integer} | :error
-  Enum.map(@month_values, fn {month, month_number} ->
-    defp fetch_month_value(unquote(to_string(month))) do
-      {:ok, unquote(month_number)}
-    end
-  end)
-
-  defp fetch_month_value(_), do: :error
-
-  @spec special(binary) :: result
-  Enum.map(@specials, fn {special, special_value} ->
-    defp special(unquote(to_string(special))) do
-      {:ok, unquote(Macro.escape(special_value))}
-    end
-  end)
-
-  defp special(identifier) do
-    {:error, "Special identifier @#{identifier} is undefined."}
-  end
+  @spec end_anno(:erl_anno.anno()) :: :erl_anno.anno()
+  defp end_anno(anno), do: :erl_anno.new(:erl_anno.end_location(anno))
 end

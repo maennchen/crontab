@@ -4,6 +4,7 @@ defmodule Crontab.PropertyTest do
 
   alias Crontab.CronExpression
   alias Crontab.CronExpression.Composer
+  alias Crontab.CronExpression.ParseError
   alias Crontab.CronExpression.Parser
   alias Crontab.DateChecker
   alias Crontab.Scheduler
@@ -37,8 +38,36 @@ defmodule Crontab.PropertyTest do
           previous = Scheduler.get_previous_run_date(expression, ~N[2027-03-01 00:00:00], 1_000)
           assert match?({:ok, %NaiveDateTime{}}, previous) or previous == @no_compliant_date
 
-        {:error, message} ->
+        {:error, %ParseError{message: message}} ->
           assert is_binary(message)
+      end
+    end
+  end
+
+  property "a parse error marks the part of the expression that caused it" do
+    check all string <- one_of([cron_string(), string(:printable), binary()]),
+              extended <- boolean(),
+              max_runs: 2_000 do
+      case Parser.parse(string, extended) do
+        {:ok, %CronExpression{}} ->
+          :ok
+
+        {:error, %ParseError{expression: ^string, anno: anno}} ->
+          {1, first} = :erl_anno.location(anno)
+          {1, last} = :erl_anno.end_location(anno)
+          text = :erl_anno.text(anno)
+
+          case :unicode.characters_to_list(string) do
+            chars when is_list(chars) ->
+              assert first in 1..(length(chars) + 1)
+              assert text == Enum.slice(chars, (first - 1)..(last - 2)//1)
+
+            {:error, valid, _rest} ->
+              assert {first, last, text} == {length(valid) + 1, length(valid) + 1, []}
+
+            {:incomplete, valid, _rest} ->
+              assert {first, last, text} == {length(valid) + 1, length(valid) + 1, []}
+          end
       end
     end
   end

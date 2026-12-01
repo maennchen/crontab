@@ -6,6 +6,8 @@ defmodule Crontab.CronExpression.ParserTest do
   import Crontab.CronExpression
   import Crontab.CronExpression.Parser
 
+  alias Crontab.CronExpression.ParseError
+
   doctest Crontab.CronExpression.Parser
 
   test ~s(parse "@reboot" gives reboot") do
@@ -39,7 +41,7 @@ defmodule Crontab.CronExpression.ParserTest do
   end
 
   test ~s(parse "@unknown" gives error) do
-    assert parse("@unknown") == {:error, "Special identifier @unknown is undefined."}
+    assert_parse_error("@unknown", "^^^^^^^^", "@unknown is not a known special expression.")
   end
 
   test ~s("parse "@yearly" gives yearly) do
@@ -162,7 +164,7 @@ defmodule Crontab.CronExpression.ParserTest do
   end
 
   test ~s(parse \"1 2 3 4 5 6 7\" gives error) do
-    assert parse("1 2 3 4 5 6 7") == {:error, "The Cron Format String contains too many parts."}
+    assert_parse_error("1 2 3 4 5 6 7", "            ^", "Too many fields. The expression can have at most 6 fields.")
   end
 
   test ~s(parse "*" gives minutely) do
@@ -192,7 +194,7 @@ defmodule Crontab.CronExpression.ParserTest do
   end
 
   test ~s(parse "*/4,9,JAN-DEC" gives error") do
-    assert parse("*/4,9,JAN-DEC") == {:error, "Can't parse JAN as minute."}
+    assert_parse_error("*/4,9,JAN-DEC", "      ^^^", "JAN is not valid in a range in the minute field.")
   end
 
   test ~s(parse "* * * JAN-DEC" gives [{:-, 1, 12}]) do
@@ -246,15 +248,15 @@ defmodule Crontab.CronExpression.ParserTest do
   end
 
   test "parse second followed by string gives error" do
-    assert parse("42invalid * * * *", true) == {:error, "Can't parse 42invalid as second."}
+    assert_parse_error("42invalid * * * *", "  ^^^^^^^", "Unexpected \"invalid\".", true)
   end
 
   test "parse negative second gives error" do
-    assert parse("-1", true) == {:error, "Can't parse -1 as second."}
+    assert_parse_error("-1", "^", "Unexpected \"-\".", true)
   end
 
   test "parse out of range second gives error" do
-    assert parse("60", true) == {:error, "Can't parse 60 as second."}
+    assert_parse_error("60", "^^", "60 is out of range for the second field (0-59).", true)
   end
 
   test "valid seconds do not give error" do
@@ -263,99 +265,99 @@ defmodule Crontab.CronExpression.ParserTest do
   end
 
   test "parse minute followed by string gives error" do
-    assert parse("42invalid * * * *") == {:error, "Can't parse 42invalid as minute."}
+    assert_parse_error("42invalid * * * *", "  ^^^^^^^", "Unexpected \"invalid\".")
   end
 
   test "parse negative minute gives error" do
-    assert parse("-1 * * * *") == {:error, "Can't parse -1 as minute."}
+    assert_parse_error("-1 * * * *", "^", "Unexpected \"-\".")
   end
 
   test "parse out of range minute gives error" do
-    assert parse("60 * * * *") == {:error, "Can't parse 60 as minute."}
+    assert_parse_error("60 * * * *", "^^", "60 is out of range for the minute field (0-59).")
   end
 
   test "parse negative hour gives error" do
-    assert parse("* -1 * * *") == {:error, "Can't parse -1 as hour."}
+    assert_parse_error("* -1 * * *", "  ^", "Unexpected \"-\".")
   end
 
   test "parse out of range hour gives error" do
-    assert parse("* 24 * * *") == {:error, "Can't parse 24 as hour."}
+    assert_parse_error("* 24 * * *", "  ^^", "24 is out of range for the hour field (0-23).")
   end
 
   test "parse day of month below allowed range gives error" do
-    assert parse("* * 0 * *") == {:error, "Can't parse 0 as day of month."}
+    assert_parse_error("* * 0 * *", "    ^", "0 is out of range for the day field (1-31).")
   end
 
   test "parse day of month with trailing string gives error" do
-    assert parse("* * 1invalid * *") == {:error, "Can't parse 1invalid as day of month."}
+    assert_parse_error("* * 1invalid * *", "     ^^^^^^^", "Unexpected \"invalid\".")
   end
 
   test "parse day of month above allowed range gives error" do
-    assert parse("* * 32 * *") == {:error, "Can't parse 32 as day of month."}
+    assert_parse_error("* * 32 * *", "    ^^", "32 is out of range for the day field (1-31).")
   end
 
   test "parse weekday nearest day of month below allowed range gives error" do
-    assert parse("* * 0W * *") == {:error, "Can't parse 0 as day of month."}
+    assert_parse_error("* * 0W * *", "    ^", "0 is out of range for the day field (1-31).")
   end
 
   test "parse weekday nearest day of month above allowed range gives error" do
-    assert parse("* * 32W * *") == {:error, "Can't parse 32 as day of month."}
+    assert_parse_error("* * 32W * *", "    ^^", "32 is out of range for the day field (1-31).")
   end
 
   test "parse invalid month gives error" do
-    assert parse("* * * invalid *") == {:error, "Can't parse invalid as month."}
+    assert_parse_error("* * * invalid *", "      ^^^^^^^", "invalid is not valid in the month field.")
   end
 
   test "parse month with trailing string gives error" do
-    assert parse("* * * 2invalid *") == {:error, "Can't parse 2invalid as month."}
+    assert_parse_error("* * * 2invalid *", "       ^^^^^^^", "Unexpected \"invalid\".")
   end
 
   test "parse month below allowed range gives error" do
-    assert parse("* * * 0 *") == {:error, "Can't parse 0 as month."}
+    assert_parse_error("* * * 0 *", "      ^", "0 is out of range for the month field (1-12).")
   end
 
   test "parse month above allowed range gives error" do
-    assert parse("* * * 13 *") == {:error, "Can't parse 13 as month."}
+    assert_parse_error("* * * 13 *", "      ^^", "13 is out of range for the month field (1-12).")
   end
 
   test "parse day of week below allowed range gives error" do
-    assert parse("* * * * -1") == {:error, "Can't parse -1 as day of week."}
+    assert_parse_error("* * * * -1", "        ^", "Unexpected \"-\".")
   end
 
   test "parse day of week above allowed range gives error" do
-    assert parse("* * * * 8") == {:error, "Can't parse 8 as day of week."}
+    assert_parse_error("* * * * 8", "        ^", "8 is out of range for the weekday field (0-7).")
   end
 
   test "parse invalid day of week gives error" do
-    assert parse("* * * * invalid") == {:error, "Can't parse invalid as day of week."}
+    assert_parse_error("* * * * invalid", "        ^^^^^^^", "invalid is not valid in the weekday field.")
   end
 
   test "parse invalid last day of week gives error" do
-    assert parse("* * * * invalidL") == {:error, "Can't parse invalid as day of week."}
+    assert_parse_error("* * * * invalidL", "        ^^^^^^^^", "invalidL is not valid in the weekday field.")
   end
 
   test "parse last day of week below allowed range gives error" do
-    assert parse("* * * * -1L") == {:error, "Can't parse -1 as day of week."}
+    assert_parse_error("* * * * -1L", "        ^", "Unexpected \"-\".")
   end
 
   test "parse last day of week above allowed range gives error" do
-    assert parse("* * * * 8L") == {:error, "Can't parse 8 as day of week."}
+    assert_parse_error("* * * * 8L", "        ^", "8 is out of range for the weekday field (0-7).")
   end
 
   test "parse invalid second day of week in a month gives error" do
-    assert parse("* * * * invalid#2") == {:error, "Can't parse invalid as day of week."}
+    assert_parse_error("* * * * invalid#2", "        ^^^^^^^", "invalid is not valid in the weekday field.")
   end
 
   test "parse second day of week in a month below allowed range gives error" do
-    assert parse("* * * * -1#2") == {:error, "Can't parse -1 as day of week."}
+    assert_parse_error("* * * * -1#2", "        ^", "Unexpected \"-\".")
   end
 
   test "parse second day of week in a month above allowed range gives error" do
-    assert parse("* * * * 8#2") == {:error, "Can't parse 8 as day of week."}
+    assert_parse_error("* * * * 8#2", "        ^", "8 is out of range for the weekday field (0-7).")
   end
 
   test "parse day of week followed by string gives error" do
-    assert parse("* * * * 5invalid") == {:error, "Can't parse 5invalid as day of week."}
+    assert_parse_error("* * * * 5invalid", "         ^^^^^^^", "Unexpected \"invalid\".")
   end
 
   test "parse valid range increment" do
@@ -363,11 +365,11 @@ defmodule Crontab.CronExpression.ParserTest do
   end
 
   test "parse invalid month range start gives error" do
-    assert parse("* * * 0-10 *") == {:error, "Can't parse 0 as month."}
+    assert_parse_error("* * * 0-10 *", "      ^", "0 is out of range for the month field (1-12).")
   end
 
   test "parse invalid month range end gives error" do
-    assert parse("* * * 1-13 *") == {:error, "Can't parse 13 as month."}
+    assert_parse_error("* * * 1-13 *", "        ^^", "13 is out of range for the month field (1-12).")
   end
 
   test "parse valid star range increment" do
@@ -375,11 +377,11 @@ defmodule Crontab.CronExpression.ParserTest do
   end
 
   test "parse invalid range increment gives error" do
-    assert parse("* 1-10/2invalid * * *") == {:error, "Can't parse 2invalid as increment."}
+    assert_parse_error("* 1-10/2invalid * * *", "        ^^^^^^^", "Unexpected \"invalid\".")
   end
 
   test "parse invalid star increment gives error" do
-    assert parse("* */8invalid * * *") == {:error, "Can't parse 8invalid as increment."}
+    assert_parse_error("* */8invalid * * *", "     ^^^^^^^", "Unexpected \"invalid\".")
   end
 
   test "parse valid list" do
@@ -387,67 +389,128 @@ defmodule Crontab.CronExpression.ParserTest do
   end
 
   test "parse out of range list element gives error" do
-    assert parse("* 2,4,24 * * *") == {:error, "Can't parse 24 as hour."}
+    assert_parse_error("* 2,4,24 * * *", "      ^^", "24 is out of range for the hour field (0-23).")
   end
 
   test "parse invalid list element gives error" do
-    assert parse("* 2,4,invalid * * *") == {:error, "Can't parse invalid as hour."}
+    assert_parse_error("* 2,4,invalid * * *", "      ^^^^^^^", "invalid is not valid in the hour field.")
   end
 
   test "parse zero divider gives error" do
-    assert parse("*/0") == {:error, "Can't parse 0 as increment."}
+    assert_parse_error("*/0", "  ^", "Step 0 is not valid. Use a step of 1 or more.")
   end
 
   test "parse invalid year expression gives error" do
-    assert parse("* * * * * 1x") == {:error, "Can't parse 1x as interval year."}
+    assert_parse_error("* * * * * 1x", "           ^", "Unexpected \"x\".")
   end
 
   test "offset is not supported in non-day fields" do
-    for expr <- [
-          "L-3 * * * *",
-          "* L-3 * * *",
-          "* * * L-3 *",
-          "* * * * L-3",
-          "* * * * * L-3"
-        ] do
-      assert parse(expr) == {:error, "Offset L-3 is only supported for a day."}
-    end
+    assert_parse_error("L-3 * * * *", "^^^", "L-3 is not valid in the minute field.")
+    assert_parse_error("* L-3 * * *", "  ^^^", "L-3 is not valid in the hour field.")
+    assert_parse_error("* * * L-3 *", "      ^^^", "L-3 is not valid in the month field.")
+    assert_parse_error("* * * * L-3", "        ^^^", "L-3 is not valid in the weekday field.")
+    assert_parse_error("* * * * * L-3", "          ^^^", "L-3 is not valid in the year field.")
   end
 
   test "incorrect offset value gives error" do
-    assert parse("* * L-31 * *") == {:error, "Can't parse 31 as day of month offset."}
-    assert parse("* * L-0 * *") == {:error, "Can't parse 0 as day of month offset."}
+    assert_parse_error("* * L-31 * *", "      ^^", "31 is out of range for the offset from the last day (1-30).")
+    assert_parse_error("* * L-0 * *", "      ^", "0 is out of range for the offset from the last day (1-30).")
   end
 
   test "range with a non-numeric bound gives error" do
-    assert parse("* * 1-L * *") == {:error, "Can't parse 1-L as a range."}
-    assert parse("* * L-3W * *") == {:error, "Can't parse L-3W as a range."}
-    assert parse("* * LW-5 * *") == {:error, "Can't parse LW-5 as a range."}
-    assert parse("* * * * 1-5L") == {:error, "Can't parse 1-5L as a range."}
+    assert_parse_error("* * 1-L * *", "      ^", "L is not valid in a range in the day field.")
+    assert_parse_error("* * L-3W * *", "    ^^^^", "L-3W is not valid in the day field.")
+    assert_parse_error("* * LW-5 * *", "    ^^", "LW is not valid in a range in the day field.")
+    assert_parse_error("* * * * 1-5L", "          ^^", "5L is not valid in a range in the weekday field.")
   end
 
   test "step with a non-numeric start gives error" do
-    assert parse("* * L/2 * *") == {:error, "Can't parse L as the start of a step."}
-    assert parse("* * L-3/2 * *") == {:error, "Can't parse L-3 as the start of a step."}
-    assert parse("* * 3W/2 * *") == {:error, "Can't parse 3W as the start of a step."}
-    assert parse("* * * * 5L/2") == {:error, "Can't parse 5L as the start of a step."}
-    assert parse("* * * * 5#2/2") == {:error, "Can't parse 5#2 as the start of a step."}
+    assert_parse_error("* * L/2 * *", "    ^", "L is not valid in a step in the day field.")
+    assert_parse_error("* * L-3/2 * *", "    ^", "L is not valid in a step in the day field.")
+    assert_parse_error("* * 3W/2 * *", "    ^^", "3W is not valid in a step in the day field.")
+    assert_parse_error("* * * * 5L/2", "        ^^", "5L is not valid in a step in the weekday field.")
+    assert_parse_error("* * * * 5#2/2", "        ^^^", "5#2 is not valid in a step in the weekday field.")
   end
 
   test "step with more than one divider gives error" do
-    assert parse("* * */2/3 * *") == {:error, "Can't parse */2/3 as a step."}
-    assert parse("// * * * *") == {:error, "Can't parse // as a step."}
+    assert_parse_error("* * */2/3 * *", "       ^", "Unexpected \"/\".")
+    assert_parse_error("// * * * *", "^", "Unexpected \"/\".")
   end
 
   test "step with an empty or negative increment gives error" do
-    assert parse("*/ * * * *") == {:error, "Can't parse  as increment."}
-    assert parse("1-5/ * * * *") == {:error, "Can't parse  as increment."}
-    assert parse("*/-3 * * * *") == {:error, "Can't parse -3 as increment."}
+    assert_parse_error("*/ * * * *", "  ^", "Unexpected whitespace.")
+    assert_parse_error("1-5/ * * * *", "    ^", "Unexpected whitespace.")
+    assert_parse_error("*/-3 * * * *", "  ^", "Unexpected \"-\".")
   end
 
   test "nearest weekday with a non-numeric day gives error" do
-    assert parse("* * 0*W * *") == {:error, "Can't parse 0*W as interval day."}
-    assert parse("* * 0LW * *") == {:error, "Can't parse 0LW as interval day."}
+    assert_parse_error("* * 0*W * *", "     ^", "Unexpected \"*\".")
+    assert_parse_error("* * 0LW * *", "      ^", "Unexpected \"W\".")
+  end
+
+  test "fields can be separated by tabs and repeated whitespace" do
+    assert parse("  1\t2   3 4 5 ") == parse("1 2 3 4 5")
+  end
+
+  test "letters are case-insensitive" do
+    assert parse("* * lw * fril") == {:ok, ~e[* * LW * 5L *]}
+    assert parse("* * 15w * fri#2") == {:ok, ~e[* * 15W * 5#2 *]}
+    assert parse("@Daily") == parse("@daily")
+  end
+
+  test "L before a range in the month and weekday fields gives error" do
+    assert_parse_error("* * * L-JAN *", "      ^^^^^", "L-JAN is not valid in the month field.")
+    assert_parse_error("* * * * L-FRI", "        ^^^^^", "L-FRI is not valid in the weekday field.")
+  end
+
+  test "weekday occurrence out of range gives error" do
+    assert_parse_error("* * * * 5#0", "          ^", "0 is out of range for the weekday occurrence (1-5).")
+    assert_parse_error("* * * * 5#6", "          ^", "6 is out of range for the weekday occurrence (1-5).")
+  end
+
+  test "too many fields marks every extra field" do
+    assert_parse_error(
+      "* * * * * * 1 2",
+      "            ^^^",
+      "Too many fields. The expression can have at most 6 fields."
+    )
+  end
+
+  test "unexpected end of expression marks the end" do
+    assert_parse_error("", "^", "Unexpected end of expression.")
+    assert_parse_error("   ", "^", "Unexpected end of expression.")
+    assert_parse_error("*/  ", "  ^", "Unexpected end of expression.")
+    assert_parse_error("* 1-", "    ^", "Unexpected end of expression.")
+    assert_parse_error("* 1,", "    ^", "Unexpected end of expression.")
+  end
+
+  test "illegal character gives error" do
+    assert_parse_error("* % * * *", "  ^", ~s(Unexpected "%".))
+    assert_parse_error("* ä * * *", "  ^", ~s(Unexpected "ä".))
+    assert_parse_error("* @1 * * *", "  ^^", ~s(Unexpected "@1".))
+
+    assert {:error, %ParseError{message: ~s(Unexpected "\\n".), anno: anno}} = parse("*\n*")
+    assert :erl_anno.location(anno) == {1, 2}
+    assert :erl_anno.text(anno) == ~c"\n"
+  end
+
+  test "a tab counts as one column" do
+    assert_parse_error("0,1,2,3\t24 * * *", "        ^^", "24 is out of range for the hour field (0-23).")
+    assert_parse_error("*\t\t%", "   ^", ~s(Unexpected "%".))
+  end
+
+  test "invalid UTF-8 gives error" do
+    assert {:error, %ParseError{message: "The expression is not valid UTF-8.", anno: anno}} =
+             parse(<<"* ", 0xFF, " * * *">>)
+
+    assert :erl_anno.location(anno) == {1, 3}
+    assert :erl_anno.end_location(anno) == {1, 3}
+  end
+
+  test "parse! raises the parse error" do
+    assert_raise ParseError, "1:3: 24 is out of range for the hour field (0-23).", fn ->
+      parse!("* 24 * * *")
+    end
   end
 
   test "L in month and weekday ranges and steps stays numeric" do
@@ -509,7 +572,16 @@ defmodule Crontab.CronExpression.ParserTest do
     end
 
     test "parse non-range step value gives error when given a negative integer" do
-      assert parse("-8/2 * * * *") == {:error, "Can't parse -8 as minute."}
+      assert_parse_error("-8/2 * * * *", "^", "Unexpected \"-\".")
     end
+  end
+
+  defp assert_parse_error(expression, marker, message, extended \\ false) do
+    assert {:error, %ParseError{message: ^message, expression: ^expression, anno: anno}} =
+             parse(expression, extended)
+
+    {1, first} = :erl_anno.location(anno)
+    {1, last} = :erl_anno.end_location(anno)
+    assert String.duplicate(" ", first - 1) <> String.duplicate("^", max(last - first, 1)) == marker
   end
 end

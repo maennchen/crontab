@@ -1,0 +1,6 @@
+{
+  "skip_files": [
+    "src/crontab_lexer.erl",
+    "src/crontab_parser.erl"
+  ]
+}
