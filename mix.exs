@@ -29,7 +29,7 @@ defmodule Crontab.Mixfile do
       deps: deps(),
       docs: docs(),
       test_coverage: [tool: ExCoveralls],
-      dialyzer: [plt_add_apps: [:ecto]]
+      dialyzer: [plt_add_apps: [:ecto, :gettext, :localize]]
     ]
   end
 
@@ -51,6 +51,8 @@ defmodule Crontab.Mixfile do
       {:excoveralls, "~> 0.5", only: [:test], runtime: false},
       {:dialyxir, "~> 1.0", only: [:dev], runtime: false},
       {:credo, "~> 1.0", only: [:dev], runtime: false},
+      {:gettext, "~> 1.0", optional: true},
+      {:localize, "~> 1.11", optional: true},
       {:mix_test_watch, "~> 1.1", only: [:dev, :test], runtime: false},
       {:stream_data, "~> 1.4", only: [:dev, :test]},
       {:styler, "~> 1.5", only: [:dev, :test], runtime: false},
@@ -61,7 +63,7 @@ defmodule Crontab.Mixfile do
   defp package do
     [
       name: :crontab,
-      files: ["lib", "src/*.xrl", "src/*.yrl", "mix.exs", "README*", "LICENSE*"],
+      files: ["lib", "priv/gettext", "src/*.xrl", "src/*.yrl", "mix.exs", "README*", "LICENSE*"],
       maintainers: ["Jonatan Männchen"],
       licenses: ["MIT"],
       links: %{"GitHub" => @source_url, "Changelog" => @source_url <> "/releases"}

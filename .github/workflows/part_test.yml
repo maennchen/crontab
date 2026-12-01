@@ -72,6 +72,42 @@ jobs:
       - run: mix deps.get
       - run: mix format --check-formatted
 
+  mix_gettext:
+    name: mix gettext
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        id: setupBEAM
+        with:
+          version-file: .tool-versions
+          version-type: strict
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: _build
+          key: mix_gettext-build-${{ runner.os }}-${{ steps.setupBEAM.outputs.otp-version }}-${{ steps.setupBEAM.outputs.elixir-version }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            mix_gettext-build-${{ runner.os }}-${{ steps.setupBEAM.outputs.otp-version }}-${{ steps.setupBEAM.outputs.elixir-version }}-
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: deps
+          key: mix_gettext-deps-${{ runner.os }}-${{ steps.setupBEAM.outputs.otp-version }}-${{ steps.setupBEAM.outputs.elixir-version }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            mix_gettext-deps-${{ runner.os }}-${{ steps.setupBEAM.outputs.otp-version }}-${{ steps.setupBEAM.outputs.elixir-version }}-
+      - run: mix deps.get
+      - run: mix gettext.extract --check-up-to-date
+      # gettext.merge changes a translation that is behind the template.
+      - run: mix gettext.merge priv/gettext
+      - run: git diff --exit-code priv/gettext
+
   mix_test:
     name: mix test (${{ matrix.name }})
 
@@ -126,15 +162,22 @@ jobs:
           restore-keys: |
             mix_test-deps-${{ runner.os }}-${{ steps.setupBEAM.outputs.otp-version }}-${{ steps.setupBEAM.outputs.elixir-version }}-
       - run: mix deps.get
+      # The lowest versions run without the optional dependencies, which
+      # need newer versions. `mix test` does not take --no-optional-deps.
+      - run: mix compile --warnings-as-errors --no-optional-deps
+        if: "${{ matrix.name == 'lowest' }}"
+      - run: mix test --no-compile --no-deps-check
+        if: "${{ matrix.name == 'lowest' }}"
       - run: mix compile --warnings-as-errors
+        if: "${{ matrix.name != 'lowest' }}"
         continue-on-error: ${{ matrix.name == 'main' }}
       - run: mix coveralls.github
         if: "${{ matrix.name == 'latest' }}"
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - run: mix test
-        if: "${{ matrix.name != 'latest' }}"
-        continue-on-error: ${{ matrix.name == 'main' }}
+        if: "${{ matrix.name == 'main' }}"
+        continue-on-error: true
 
   credo:
     name: mix credo

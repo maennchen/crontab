@@ -5,17 +5,55 @@
 
 defmodule Crontab.CronExpression.Describer do
   @moduledoc """
-  Describe a `%Crontab.CronExpression{}` in English.
+  Describe a `%Crontab.CronExpression{}` in words.
 
   The descriptions follow [cRonstrue](https://github.com/bradymholt/cRonstrue)
   by Brady Holt, from which this module is ported. They describe the
   behavior of `Crontab.Scheduler`: a date must match both the day of the
   month and the day of the week.
+
+
+  English is always available, with times like `06:00 PM`. Other languages
+  and the time formats of a locale, such as `18:00` in `en-GB`, need the
+  optional dependency [`localize`](https://hex.pm/packages/localize). It
+  supplies the names of days and months, the time formats and the plural
+  rules.
+
+  These languages are available:
+
+  * Danish (`da`)
+  * Dutch (`nl`)
+  * English (`en`)
+  * French (`fr`)
+  * German (`de`)
+  * Italian (`it`)
+  * Norwegian Bokmål (`nb`)
+  * Portuguese (`pt`)
+  * Spanish (`es`)
+  * Swedish (`sv`)
+
+  `localize` must have the data of the locales you use. See
+  `:supported_locales` in its documentation. A locale in a language
+  without a translation gets an English description.
+
+  Contributions of other languages are welcome. To add a language, run
+  `mix gettext.merge priv/gettext --locale LANGUAGE`, translate the messages
+  in `priv/gettext/LANGUAGE/LC_MESSAGES/describer.po` and add tests. The
+  messages are [MessageFormat 2](https://unicode.org/reports/tr35/tr35-messageFormat.html)
+  templates, not gettext messages. Their context names the message.
   """
 
   alias Crontab.CronExpression
 
-  @type opts :: [verbose: boolean, use_24_hour_time_format: boolean]
+  @type opts :: [locale: atom | String.t() | struct, verbose: boolean]
+
+  @typep locale :: %{
+           text: (atom, [String.t()] -> String.t()),
+           day: (non_neg_integer -> String.t()),
+           month: (non_neg_integer -> String.t()),
+           time: (non_neg_integer, non_neg_integer, String.t() -> String.t()),
+           separators: {String.t(), String.t(), String.t()}
+         }
 
   @fields [:second, :minute, :hour, :day, :month, :weekday, :year]
 
@@ -32,57 +70,88 @@ defmodule Crontab.CronExpression.Describer do
   }
 
   @special_characters ["/", "-", ",", "*"]
-  @ordinals ["first", "second", "third", "fourth", "fifth"]
-  @days ~w(Sunday Monday Tuesday Wednesday Thursday Friday Saturday)
-  @months ~w(January February March April May June July August September October November December)
 
   @doc """
-  Describe a cron expression in English.
+  Describe a cron expression in words.
 
-  ## Options
 
+  * `:locale` - the language of the description and the format of its
+    times. Any locale other than English needs `localize`. The default is
+    the current locale of `localize`, or English without it.
   * `:verbose` - also describe the fields that match every value. The
     default is `false`.
-  * `:use_24_hour_time_format` - show times as `14:00` instead of
-    `02:00 PM`. The default is `false`.
 
-  ## Examples
 
-      iex> Crontab.CronExpression.Describer.describe(~e[0 18 * * 0])
+      iex> Crontab.CronExpression.Describer.describe(~e[0 18 * * 0], locale: :en)
       "At 06:00 PM, only on Sunday"
 
-      iex> Crontab.CronExpression.Describer.describe(~e[*/15 9-17 * * 1-5])
+      iex> Crontab.CronExpression.Describer.describe(~e[*/15 9-17 * * 1-5], locale: :en)
       "Every 15 minutes, between 09:00 AM and 05:59 PM, Monday through Friday"
 
-      iex> Crontab.CronExpression.Describer.describe(~e[0 18 * * 0], use_24_hour_time_format: true)
-      "At 18:00, only on Sunday"
-
-      iex> Crontab.CronExpression.Describer.describe(~e[@reboot])
+      iex> Crontab.CronExpression.Describer.describe(~e[@reboot], locale: :en)
       "Run once, at startup"
 
   """
   @spec describe(CronExpression.t(), opts) :: String.t()
-  def describe(cron_expression, opts \\ [])
+  def describe(%CronExpression{} = cron_expression, opts \\ []) do
+    locale = locale(Keyword.get(opts, :locale))
 
-  def describe(%CronExpression{reboot: true}, _opts), do: "Run once, at startup"
+    options = %{locale: locale, verbose: Keyword.get(opts, :verbose, false)}
 
-  def describe(%CronExpression{} = cron_expression, opts) do
-    options = %{
-      verbose: Keyword.get(opts, :verbose, false),
-      use_24_hour_time_format: Keyword.get(opts, :use_24_hour_time_format, false)
-    }
+    if cron_expression.reboot do
+      t(options, :at_reboot)
+    else
+      describe_fields(parts(cron_expression), options)
+    end
+  end
 
-    parts = parts(cron_expression)
-
+  defp describe_fields(parts, options) do
     (time_of_day(parts, options) <>
        day_of_month(parts.day, parts, options) <>
        day_of_week(parts.weekday, parts, options) <>
        month(parts, options) <> year(parts, options))
-    |> transform_verbosity(options.verbose)
+    |> transform_verbosity(options)
     |> capitalize()
   end
 
-  ## Rendering of the fields
+  @spec locale(term) :: locale
+  if Code.ensure_loaded?(Localize) do
+    defp locale(nil), do: locale(Localize.get_locale())
+
+    defp locale(locale) do
+      alias Crontab.CronExpression.Describer.Localized
+
+      case Localize.validate_locale(locale) do
+        {:ok, language_tag} -> Localized.locale(language_tag)
+        {:error, error} -> raise error
+      end
+    end
+  else
+    defp locale(nil), do: english()
+
+    defp locale(locale) do
+      if english?(locale) do
+        english()
+      else
+        raise ArgumentError,
+              "Can't describe in the locale #{inspect(locale)}. " <>
+                "Languages other than English need the optional dependency :localize."
+      end
+    end
+
+    defp english do
+      alias Crontab.CronExpression.Describer.English
+
+      English.locale(false)
+    end
+
+    defp english?(locale) when is_atom(locale), do: english?(Atom.to_string(locale))
+
+    defp english?(locale) when is_binary(locale),
+      do: locale == "en" or String.starts_with?(locale, ["en-", "en_"])
+
+    defp english?(_locale), do: false
+  end
 
   @spec parts(CronExpression.t()) :: %{atom => String.t()}
   defp parts(%CronExpression{} = cron_expression) do
@@ -111,8 +180,6 @@ defmodule Crontab.CronExpression.Describer do
     end
   end
 
-  # The numbers of a list come in ascending order. Other items, such as a
-  # step, keep their place ("*/12,8,4" is described as "*/12,4,8").
   # A list with an item that matches every value matches every value. A step
   # of 1 in a list would otherwise describe as an empty item.
   defp every_value?(field, condition) do
@@ -120,6 +187,8 @@ defmodule Crontab.CronExpression.Describer do
     condition in [:*, {:/, :*, 1}, {:/, {:-, first, last}, 1}]
   end
 
+  # The numbers of a list come in ascending order. Other items, such as a
+  # step, keep their place ("*/12,8,4" is described as "*/12,4,8").
   defp sort(conditions) do
     numbers = conditions |> Enum.filter(&is_integer/1) |> Enum.sort()
 
@@ -199,24 +268,29 @@ defmodule Crontab.CronExpression.Describer do
 
   defp normalize_step(_field, part), do: part
 
-  ## Time of day
-
   defp time_of_day(%{second: second, minute: minute, hour: hour} = parts, options) do
     cond do
       specific_time?(parts) ->
-        "At " <> format_time(hour, minute, second, options)
+        render(:at_time_x0, [format_time(hour, minute, second, options), hour], options)
 
       minute_range_in_one_hour?(parts) ->
         [from, to] = String.split(minute, "-", parts: 2)
 
-        format("Every minute between %s and %s", [
-          format_time(hour, from, "", options),
-          format_time(hour, to, "", options)
-        ])
+        render(
+          :every_minute_between_x0_and_x1,
+          [
+            format_time(hour, from, "", options),
+            format_time(hour, to, "", options),
+            hour,
+            hour
+          ],
+          options
+        )
 
       hours_at_one_minute?(parts) ->
         hours = String.split(hour, ",")
-        "At " <> join_times(Enum.map(hours, &format_time(&1, minute, "", options)))
+        times = join_times(Enum.map(hours, &format_time(&1, minute, "", options)), options)
+        render(:at_time_x0, [times, hour], options)
 
       true ->
         default_time_of_day(parts, options)
@@ -249,20 +323,20 @@ defmodule Crontab.CronExpression.Describer do
   defp join_time("", right), do: right
   defp join_time(left, right), do: left <> ", " <> right
 
-  defp join_times(times) do
+  defp join_times(times, options) do
     {init, [last]} = Enum.split(times, -1)
-    Enum.join(init, ", ") <> " and " <> last
+    Enum.join(init, ", ") <> t(options, :space_and) <> " " <> last
   end
 
   defp seconds_description(parts, options) do
     segment(
       parts.second,
       %{
-        all: "every second",
+        all: t(options, :every_second),
         single: fn value, _form -> value end,
-        increment: &plural(&1, "every %s second", "every %s seconds"),
-        range: fn _range -> "seconds %s through %s past the minute" end,
-        format: &plural(&1, "at %s second past the minute", "at %s seconds past the minute"),
+        increment: fn _divider -> :every_x0_seconds end,
+        range: fn _range -> :seconds_x0_through_x1_past_the_minute end,
+        format: fn _value -> :at_x0_seconds_past_the_minute end,
         bounds: {0, 59}
       },
       options
@@ -273,18 +347,18 @@ defmodule Crontab.CronExpression.Describer do
     segment(
       parts.minute,
       %{
-        all: "every minute",
+        all: t(options, :every_minute),
         single: fn value, _form -> value end,
-        increment: &plural(&1, "every %s minute", "every %s minutes"),
-        range: fn _range -> "minutes %s through %s past the hour" end,
+        increment: fn _divider -> :every_x0_minutes end,
+        range: fn _range -> :minutes_x0_through_x1_past_the_hour end,
         format: fn
           "0" ->
             if String.contains?(parts.hour, "/") or parts.second != "",
-              do: "on the hour",
-              else: "every hour"
+              do: :on_the_hour,
+              else: :every_hour
 
-          value ->
-            plural(value, "at %s minute past the hour", "at %s minutes past the hour")
+          _value ->
+            :at_x0_minutes_past_the_hour
         end,
         bounds: {0, 59}
       },
@@ -305,7 +379,7 @@ defmodule Crontab.CronExpression.Describer do
       segment(
         parts.hour,
         %{
-          all: "every hour",
+          all: t(options, :every_hour),
           single: fn value, _form ->
             index = Process.get(counter)
             Process.put(counter, index + 1)
@@ -314,9 +388,9 @@ defmodule Crontab.CronExpression.Describer do
               do: format_time(value, "59", "", options),
               else: format_time(value, "0", "", options)
           end,
-          increment: &plural(&1, "every %s hour", "every %s hours"),
-          range: fn _range -> "between %s and %s" end,
-          format: fn _value -> "at %s" end,
+          increment: fn _divider -> :every_x0_hours end,
+          range: fn _range -> :between_x0_and_x1 end,
+          format: fn _value -> :at_x0 end,
           bounds: {0, 23}
         },
         options
@@ -340,12 +414,9 @@ defmodule Crontab.CronExpression.Describer do
     |> elem(0)
   end
 
-  ## Days
-
   defp day_of_month(expression, parts, options) do
     items = String.split(expression, ",")
     {special, plain} = Enum.split_with(items, &special_day?/1)
-
     plain = Enum.sort_by(plain, &String.contains?(&1, "L"))
 
     if length(items) > 1 and special != [] do
@@ -356,8 +427,11 @@ defmodule Crontab.CronExpression.Describer do
       |> Enum.reject(&(&1 == ""))
       |> Enum.with_index()
       |> Enum.map_join(fn
-        {description, 0} -> description
-        {description, _index} -> " and " <> remove_leading_comma(description)
+        {description, 0} ->
+          description
+
+        {description, _index} ->
+          t(options, :space_and) <> " " <> remove_leading_comma(description)
       end)
     else
       single_day_of_month(Enum.join(plain ++ special, ","), parts, options)
@@ -368,27 +442,22 @@ defmodule Crontab.CronExpression.Describer do
   # described on its own in the same way.
   defp special_day?(item), do: item =~ ~r/^L-\d{1,2}$/ or item =~ ~r/W$/
 
-  defp single_day_of_month("L", _parts, _options), do: ", on the last day of the month"
-  defp single_day_of_month("LW", _parts, _options), do: ", on the last weekday of the month"
+  defp single_day_of_month("L", _parts, options),
+    do: t(options, :comma_on_the_last_day_of_the_month)
+
+  defp single_day_of_month("LW", _parts, options),
+    do: t(options, :comma_on_the_last_weekday_of_the_month)
 
   defp single_day_of_month(expression, parts, options) do
     cond do
+      expression == "1W" ->
+        t(options, :comma_on_the_first_weekday_of_the_month)
+
       match = Regex.run(~r/^(\d{1,2})W$/, expression, capture: :all_but_first) ->
-        [day] = match
-        day = if day == "1", do: "first weekday", else: format("weekday nearest day %s", [day])
-        format(", on the %s of the month", [day])
+        render(:comma_on_the_weekday_nearest_day_x0_of_the_month, match, options)
 
       match = Regex.run(~r/L-(\d{1,2})/, expression, capture: :all_but_first) ->
-        [offset] = match
-
-        format(
-          plural(
-            offset,
-            ", %s day before the last day of the month",
-            ", %s days before the last day of the month"
-          ),
-          [offset]
-        )
+        render(:comma_days_before_the_last_day_of_the_month, match, options)
 
       expression == "*" and parts.weekday != "*" ->
         ""
@@ -397,19 +466,19 @@ defmodule Crontab.CronExpression.Describer do
         segment(
           expression,
           %{
-            all: ", every day",
+            all: t(options, :comma_every_day),
             single: fn
-              "L", _form -> "the last day"
+              "L", _form -> t(options, :last_day)
               value, _form -> value
             end,
             increment: fn
-              "1" -> ", every day"
-              _divider -> ", every %s days in a month"
+              "1" -> :comma_every_day
+              _divider -> :comma_every_x0_days
             end,
-            range: fn _range -> ", between day %s and %s of the month" end,
+            range: fn _range -> :comma_between_day_x0_and_x1_of_the_month end,
             format: fn
-              "L" -> ", on the last day of the month"
-              _value -> ", on day %s of the month"
+              "L" -> :comma_on_the_last_day_of_the_month
+              _value -> :comma_on_day_x0_of_the_month
             end,
             bounds: nil
           },
@@ -433,18 +502,18 @@ defmodule Crontab.CronExpression.Describer do
         describe_separately(not_last, last, parts, options)
 
       true ->
-        segment(expression, weekday_describers(), options)
+        segment(expression, weekday_describers(options), options)
     end
   end
 
-  defp weekday_describers do
+  defp weekday_describers(options) do
     %{
-      all: ", every day",
-      single: fn value, _form -> weekday_name(value) end,
+      all: t(options, :comma_every_day),
+      single: fn value, _form -> weekday_name(value, options) end,
       increment: fn divider ->
-        if String.to_integer(divider) == 1, do: "", else: ", every %s days of the week"
+        if String.to_integer(divider) == 1, do: "", else: :comma_every_x0_days_of_the_week
       end,
-      range: fn _range -> ", %s through %s" end,
+      range: fn _range -> :comma_x0_through_x1 end,
       format: &weekday_format/1,
       bounds: nil
     }
@@ -452,43 +521,42 @@ defmodule Crontab.CronExpression.Describer do
 
   defp weekday_format(value) do
     cond do
-      String.contains?(value, "#") -> ", on the %s of the month"
-      String.contains?(value, "L") -> ", on the last %s of the month"
-      true -> ", only on %s"
+      String.contains?(value, "#") -> :comma_on_the_x0_of_the_month
+      String.contains?(value, "L") -> :comma_on_the_last_x0_of_the_month
+      true -> :comma_only_on_x0
     end
   end
 
   defp describe_separately(items, other_items, parts, options) do
     day_of_week(Enum.join(items, ","), parts, options) <>
-      " and " <> remove_leading_comma(day_of_week(Enum.join(other_items, ","), parts, options))
+      t(options, :space_and) <>
+      " " <> remove_leading_comma(day_of_week(Enum.join(other_items, ","), parts, options))
   end
 
-  defp weekday_name(value) do
+  defp weekday_name(value, options) do
     case String.split(value, "#") do
       [weekday, n] ->
-        Enum.at(@ordinals, String.to_integer(n) - 1) <> " " <> day_name(weekday)
+        render(:ordinal_x0, [n, weekday], options) <> " " <> day_name(weekday, options)
 
       [weekday] ->
-        weekday |> String.replace("L", "") |> day_name()
+        weekday |> String.replace("L", "") |> day_name(options)
     end
   end
 
-  defp day_name(weekday), do: Enum.at(@days, String.to_integer(weekday))
-
-  ## Month and year
+  defp day_name(weekday, options), do: options.locale.day.(String.to_integer(weekday))
 
   defp month(parts, options) do
     segment(
       parts.month,
       %{
         all: "",
-        single: fn value, _form -> Enum.at(@months, String.to_integer(value) - 1) end,
+        single: fn value, _form -> options.locale.month.(String.to_integer(value)) end,
         increment: fn
           "1" -> ""
-          _divider -> ", every %s months"
+          _divider -> :comma_every_x0_months
         end,
-        range: fn _range -> ", %s through %s" end,
-        format: fn _value -> ", only in %s" end,
+        range: fn _range -> :comma_x0_through_x1 end,
+        format: fn _value -> :comma_only_in_x0 end,
         bounds: nil
       },
       options
@@ -501,26 +569,35 @@ defmodule Crontab.CronExpression.Describer do
       %{
         all: "",
         single: fn value, _form -> value end,
-        increment: &plural(&1, ", every %s year", ", every %s years"),
-        range: fn _range -> ", %s through %s" end,
-        format: fn _value -> ", only in %s" end,
+        increment: fn _divider -> :comma_every_x0_years end,
+        range: fn _range -> :comma_year_x0_through_x1 end,
+        format: fn _value -> :comma_only_in_year_x0 end,
         bounds: nil
       },
       options
     )
   end
 
-  ## Segments
-
   defp segment("", _describers, _options), do: ""
   defp segment("*", describers, _options), do: describers.all
 
   defp segment(expression, describers, options) do
     cond do
-      String.contains?(expression, ",") -> list_segment(expression, describers, options)
-      String.contains?(expression, "/") -> step_segment(expression, describers, options)
-      String.contains?(expression, "-") -> range_segment(expression, describers)
-      true -> format(describers.format.(expression), [describers.single.(expression, nil)])
+      String.contains?(expression, ",") ->
+        list_segment(expression, describers, options)
+
+      String.contains?(expression, "/") ->
+        step_segment(expression, describers, options)
+
+      String.contains?(expression, "-") ->
+        range_segment(expression, describers, options)
+
+      true ->
+        render(
+          describers.format.(expression),
+          [describers.single.(expression, nil), expression],
+          options
+        )
     end
   end
 
@@ -534,17 +611,19 @@ defmodule Crontab.CronExpression.Describer do
       items
       |> Enum.with_index()
       |> Enum.map_join(fn {item, index} ->
-        list_separator(index, count) <>
+        list_separator(index, count, options.locale.separators) <>
           list_item(item, index, step?, describers, item_describers, options)
       end)
 
-    if step?, do: content, else: format(describers.format.(expression), [content])
+    if step?,
+      do: content,
+      else: render(describers.format.(expression), [content, expression], options)
   end
 
-  defp list_separator(0, _count), do: ""
-  defp list_separator(index, 2) when index == 1, do: " and "
-  defp list_separator(index, count) when index == count - 1, do: ", and "
-  defp list_separator(_index, _count), do: ", "
+  defp list_separator(0, _count, _separators), do: ""
+  defp list_separator(1, 2, {two, _middle, _last}), do: two
+  defp list_separator(index, count, {_two, _middle, last}) when index == count - 1, do: last
+  defp list_separator(_index, _count, {_two, middle, _last}), do: middle
 
   defp list_item(item, index, step?, describers, item_describers, options) do
     cond do
@@ -569,7 +648,7 @@ defmodule Crontab.CronExpression.Describer do
 
     item_describers =
       if bare_range?,
-        do: %{item_describers | range: fn _range -> ", %s through %s" end},
+        do: %{item_describers | range: fn _range -> :x0_through_x1 end},
         else: item_describers
 
     description = segment(item, item_describers, options)
@@ -578,12 +657,12 @@ defmodule Crontab.CronExpression.Describer do
 
   defp step_segment(expression, describers, options) do
     [start, divider] = String.split(expression, "/", parts: 2)
-    description = format(describers.increment.(divider), [divider])
+    description = render(describers.increment.(divider), [divider], options)
 
     description =
       cond do
         String.contains?(start, "-") ->
-          range = range_segment(start, describers)
+          range = range_segment(start, describers, options)
 
           if String.starts_with?(range, ","),
             do: description <> range,
@@ -593,10 +672,10 @@ defmodule Crontab.CronExpression.Describer do
           value =
             start
             |> describers.format.()
-            |> format([describers.single.(start, nil)])
+            |> render([describers.single.(start, nil), start], options)
             |> remove_leading_comma()
 
-          description <> format(", starting %s", [value])
+          description <> render(:comma_starting_x0, [value], options)
 
         true ->
           description
@@ -623,55 +702,39 @@ defmodule Crontab.CronExpression.Describer do
 
   defp wrapping_step(_start, _divider, _describers, _options), do: ""
 
-  defp range_segment(expression, describers) do
+  defp range_segment(expression, describers, options) do
     [from, to] = String.split(expression, "-", parts: 2)
 
-    format(describers.range.(expression), [describers.single.(from, 1), describers.single.(to, 2)])
+    render(
+      describers.range.(expression),
+      [describers.single.(from, 1), describers.single.(to, 2), from, to],
+      options
+    )
   end
 
-  ## Formatting
+  defp t(options, key), do: options.locale.text.(key, [])
+
+  defp render("", _values, _options), do: ""
+  defp render(key, values, options) when is_atom(key), do: options.locale.text.(key, values)
 
   defp format_time(hour, minute, second, options) do
-    hour = String.to_integer(hour)
-    minute = String.to_integer(minute)
-
-    {hour, period} =
-      cond do
-        options.use_24_hour_time_format -> {hour, ""}
-        hour == 0 -> {12, " AM"}
-        hour < 12 -> {hour, " AM"}
-        hour == 12 -> {12, " PM"}
-        true -> {hour - 12, " PM"}
-      end
-
-    second = if second == "", do: "", else: ":" <> pad(second)
-
-    pad(Integer.to_string(hour)) <> ":" <> pad(Integer.to_string(minute)) <> second <> period
-  end
-
-  defp pad(value), do: String.pad_leading(value, 2, "0")
-
-  defp plural(value, singular, plural) do
-    if value == "1", do: singular, else: plural
-  end
-
-  defp format(template, values) do
-    template
-    |> String.split("%s")
-    |> Enum.zip_with([""] ++ values, fn text, value -> value <> text end)
-    |> Enum.join()
+    options.locale.time.(String.to_integer(hour), String.to_integer(minute), second)
   end
 
   defp remove_leading_comma(", " <> description), do: description
   defp remove_leading_comma(description), do: description
 
-  defp transform_verbosity(description, true), do: description
+  defp transform_verbosity(description, %{verbose: true}), do: description
 
-  defp transform_verbosity(description, false) do
-    description
-    |> String.replace(~r/, every minute(?!\s*[\p{L}\p{N}])/u, "")
-    |> String.replace(~r/, every hour(?!\s*[\p{L}\p{N}])/u, "")
-    |> String.replace(~r/, every day(?!\s*[\p{L}\p{N}])/u, "")
+  defp transform_verbosity(description, options) do
+    [
+      ", " <> t(options, :every_minute),
+      ", " <> t(options, :every_hour),
+      t(options, :comma_every_day)
+    ]
+    |> Enum.reduce(description, fn text, description ->
+      String.replace(description, ~r/#{Regex.escape(text)}(?!\s*[\p{L}\p{N}])/u, "")
+    end)
     |> String.replace(~r/, ?$/, "")
   end
 

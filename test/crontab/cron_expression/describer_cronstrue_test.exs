@@ -18,7 +18,8 @@ defmodule Crontab.CronExpression.DescriberCronstrueTest do
   # differently. cRonstrue matches a day of the month or a day of the week,
   # crontab matches both.
 
-  # {expression, extended, options, description}
+  # {expression, extended, options, description}. cRonstrue's
+  # `use24HourTimeFormat` is the locale `en-u-hc-h23`.
   @cases [
     {"* * * * * *", true, [], "Every second"},
     {"* * * * *", false, [], "Every minute"},
@@ -56,15 +57,15 @@ defmodule Crontab.CronExpression.DescriberCronstrueTest do
     {"* 0 0 * * *", true, [], "Every second, on the hour, between 12:00 AM and 12:00 AM"},
     {"* 0 * * *", false, [], "Every minute, between 12:00 AM and 12:59 AM"},
     {"* 0 * * * *", true, [], "Every second, on the hour"},
-    {"30 11 * * *", false, [use_24_hour_time_format: true], "At 11:30"},
-    {"31 10 * * *", false, [use_24_hour_time_format: true], "At 10:31"},
+    {"30 11 * * *", false, [locale: "en-u-hc-h23"], "At 11:30"},
+    {"31 10 * * *", false, [locale: "en-u-hc-h23"], "At 10:31"},
     {"29 10 * * *", false, [], "At 10:29 AM"},
     {"30 10 * * *", false, [], "At 10:30 AM"},
     {"31 10 * * *", false, [], "At 10:31 AM"},
     {"30 11 * * *", false, [], "At 11:30 AM"},
     {"30 3 * * *", false, [], "At 03:30 AM"},
     {"10 11 * * *", false, [verbose: true], "At 11:10 AM, every day"},
-    {"30 22 * * *", false, [use_24_hour_time_format: true], "At 22:30"},
+    {"30 22 * * *", false, [locale: "en-u-hc-h23"], "At 22:30"},
     {"5 1 * * 1", false, [], "At 01:05 AM, only on Monday"},
     {"5 23 * * 1", false, [], "At 11:05 PM, only on Monday"},
     {"23 12 * * SUN", false, [], "At 12:23 PM, only on Sunday"},
@@ -207,10 +208,13 @@ defmodule Crontab.CronExpression.DescriberCronstrueTest do
      "Every 7 minutes, minutes 5 through 30 past the hour, every hour, every day"}
   ]
 
-  for {{expression, extended, opts, description}, index} <- Enum.with_index(@cases) do
+  # A 24-hour clock comes from the locale, which needs localize.
+  for {{expression, extended, opts, description}, index} <- Enum.with_index(@cases),
+      Code.ensure_loaded?(Localize) or not Keyword.has_key?(opts, :locale) do
     test "#{index}: #{expression} #{inspect(opts)}" do
       cron_expression = Parser.parse!(unquote(expression), unquote(extended))
-      assert Describer.describe(cron_expression, unquote(opts)) == unquote(description)
+      opts = Keyword.put_new(unquote(opts), :locale, :en)
+      assert Describer.describe(cron_expression, opts) == unquote(description)
     end
   end
 end
