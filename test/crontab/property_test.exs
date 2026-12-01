@@ -60,7 +60,7 @@ defmodule Crontab.PropertyTest do
           case :unicode.characters_to_list(string) do
             chars when is_list(chars) ->
               assert first in 1..(length(chars) + 1)
-              assert text == Enum.slice(chars, (first - 1)..(last - 2)//1)
+              assert text == Enum.slice(chars, first - 1, last - first)
 
             {:error, valid, _rest} ->
               assert {first, last, text} == {length(valid) + 1, length(valid) + 1, []}
