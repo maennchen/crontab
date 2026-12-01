@@ -45,6 +45,7 @@ defmodule Crontab.Mixfile do
       {:dialyxir, "~> 1.0", only: [:dev], runtime: false},
       {:credo, "~> 1.0", only: [:dev], runtime: false},
       {:mix_test_watch, "~> 1.1", only: [:dev, :test], runtime: false},
+      {:stream_data, "~> 1.4", only: [:dev, :test]},
       {:styler, "~> 1.5", only: [:dev, :test], runtime: false},
       {:tz, "~> 0.26", only: [:dev, :test]}
     ]
