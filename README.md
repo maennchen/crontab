@@ -34,8 +34,10 @@ SPDX-License-Identifier: MIT
 
 # Crontab
 
-[![CI](https://github.com/maennchen/crontab/workflows/.github/workflows/elixir.yml/badge.svg)](https://github.com/maennchen/crontab/actions?query=workflow%3A.github%2Fworkflows%2Felixir.yml)
+[![Main Branch](https://github.com/maennchen/crontab/actions/workflows/branch_main.yml/badge.svg?branch=main)](https://github.com/maennchen/crontab/actions/workflows/branch_main.yml)
 [![Coverage Status](https://coveralls.io/repos/github/maennchen/crontab/badge.svg?branch=main)](https://coveralls.io/github/maennchen/crontab?branch=main)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/maennchen/crontab/badge)](https://scorecard.dev/viewer/?uri=github.com/maennchen/crontab)
+[![REUSE status](https://api.reuse.software/badge/github.com/maennchen/crontab)](https://api.reuse.software/info/github.com/maennchen/crontab)
 [![Module Version](https://img.shields.io/hexpm/v/crontab.svg)](https://hex.pm/packages/crontab)
 [![Hex Docs](https://img.shields.io/badge/hex-docs-lightgreen.svg)](https://hexdocs.pm/crontab/)
 [![Total Download](https://img.shields.io/hexpm/dt/crontab.svg)](https://hex.pm/packages/crontab)

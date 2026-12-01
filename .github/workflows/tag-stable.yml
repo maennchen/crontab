@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: 2026 Jonatan Männchen
+#
+# SPDX-License-Identifier: MIT
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+name: "Stable Tag"
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    name: "Docs"
+
+    permissions:
+      id-token: write
+      contents: read
+      attestations: write
+
+    uses: $/.github/workflows/part_docs.yml
+
+  license:
+    name: "License"
+
+    permissions:
+      id-token: write
+      contents: read
+      attestations: write
+
+    uses: $/.github/workflows/part_license.yml
+
+  publish:
+    name: "Publish"
+
+    permissions:
+      contents: read
+      id-token: write
+
+    uses: $/.github/workflows/part_publish.yml
+    with:
+      releaseName: "${{ github.ref_name }}"
+
+  release:
+    name: "Release"
+
+    needs: ["docs", "license"]
+
+    permissions:
+      contents: write
+
+    uses: $/.github/workflows/part_release.yml
+    with:
+      releaseName: "${{ github.ref_name }}"
+      stable: true
