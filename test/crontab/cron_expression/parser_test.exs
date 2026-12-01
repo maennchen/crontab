@@ -507,6 +507,20 @@ defmodule Crontab.CronExpression.ParserTest do
     assert :erl_anno.end_location(anno) == {1, 3}
   end
 
+  test "expression longer than 4096 bytes gives error" do
+    at_limit = "* * * * * " <> String.duplicate("0", 4086)
+    assert byte_size(at_limit) == 4096
+    assert {:ok, %{year: [0]}} = parse(at_limit)
+
+    too_long = at_limit <> "0"
+
+    assert {:error, %ParseError{message: "The expression is longer than 4096 bytes.", anno: anno}} =
+             parse(too_long)
+
+    assert :erl_anno.location(anno) == {1, 1}
+    assert :erl_anno.text(anno) == []
+  end
+
   test "parse! raises the parse error" do
     assert_raise ParseError, "1:3: 24 is out of range for the hour field (0-23).", fn ->
       parse!("* 24 * * *")

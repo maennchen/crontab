@@ -1,12 +1,21 @@
 defmodule Crontab.CronExpression.Parser do
   @moduledoc """
   Parse string like `* * * * * *` to a `%Crontab.CronExpression{}`.
+
+  An expression can be at most 4096 bytes long. The limit keeps the time
+  to parse an expression from untrusted input small. To change the limit,
+  set `:max_expression_length` in the configuration of the `:crontab`
+  application. The configuration applies at compile time:
+
+      config :crontab, max_expression_length: 8192
   """
 
   alias Crontab.CronExpression
   alias Crontab.CronExpression.ParseError
 
   @type result :: {:ok, CronExpression.t()} | {:error, ParseError.t()}
+
+  @max_expression_length Application.compile_env(:crontab, :max_expression_length, 4096)
 
   @typep span :: {:erl_anno.anno(), :erl_anno.anno()}
   @typep error :: {:error, span, String.t()}
@@ -110,7 +119,8 @@ defmodule Crontab.CronExpression.Parser do
     base = %CronExpression{extended: extended, on_ambiguity: ambiguity_opts}
 
     with_result =
-      with {:ok, chars} <- to_chars(cron_expression),
+      with :ok <- check_length(cron_expression),
+           {:ok, chars} <- to_chars(cron_expression),
            {:ok, tokens} <- tokenize(chars),
            {:ok, tree} <- parse_tokens(tokens) do
         build(tree, chars, base)
@@ -170,6 +180,16 @@ defmodule Crontab.CronExpression.Parser do
       {:ok, result} -> result
       {:error, %ParseError{} = error} -> raise error
     end
+  end
+
+  @spec check_length(binary) :: :ok | error
+  defp check_length(cron_expression) when byte_size(cron_expression) <= @max_expression_length,
+    do: :ok
+
+  defp check_length(_cron_expression) do
+    start = :erl_anno.new({1, 1})
+
+    {:error, {start, start}, "The expression is longer than #{@max_expression_length} bytes."}
   end
 
   @spec to_chars(binary) :: {:ok, charlist} | error
@@ -452,7 +472,7 @@ defmodule Crontab.CronExpression.Parser do
     last = :erl_anno.column(end_anno)
 
     chars
-    |> Enum.slice((first - 1)..(last - 2)//1)
+    |> Enum.slice(first - 1, max(last - first, 0))
     |> List.to_string()
   end
 

@@ -8,6 +8,7 @@ defmodule Crontab.PropertyTest do
   alias Crontab.CronExpression.Parser
   alias Crontab.DateChecker
   alias Crontab.Scheduler
+  alias Crontab.Scheduler.NotFoundError
 
   @bounds %{
     second: 0..59,
@@ -18,8 +19,6 @@ defmodule Crontab.PropertyTest do
     weekday: 0..7,
     year: 2000..2100
   }
-
-  @no_compliant_date {:error, "No compliant date was found for your interval."}
 
   property "composing and parsing an expression gives the same expression" do
     check all expression <- cron_expression(), max_runs: 500 do
@@ -32,11 +31,11 @@ defmodule Crontab.PropertyTest do
       case Parser.parse(string, extended) do
         {:ok, expression} ->
           assert is_binary(Composer.compose(expression))
-          next = Scheduler.get_next_run_date(expression, ~N[2027-03-01 00:00:00], 1_000)
-          assert match?({:ok, %NaiveDateTime{}}, next) or next == @no_compliant_date
+          next = Scheduler.get_next_run_date(expression, ~N[2027-03-01 00:00:00])
+          assert match?({:ok, %NaiveDateTime{}}, next) or match?({:error, %NotFoundError{}}, next)
 
-          previous = Scheduler.get_previous_run_date(expression, ~N[2027-03-01 00:00:00], 1_000)
-          assert match?({:ok, %NaiveDateTime{}}, previous) or previous == @no_compliant_date
+          previous = Scheduler.get_previous_run_date(expression, ~N[2027-03-01 00:00:00])
+          assert match?({:ok, %NaiveDateTime{}}, previous) or match?({:error, %NotFoundError{}}, previous)
 
         {:error, %ParseError{message: message}} ->
           assert is_binary(message)
@@ -60,7 +59,7 @@ defmodule Crontab.PropertyTest do
           case :unicode.characters_to_list(string) do
             chars when is_list(chars) ->
               assert first in 1..(length(chars) + 1)
-              assert text == Enum.slice(chars, (first - 1)..(last - 2)//1)
+              assert text == Enum.slice(chars, first - 1, last - first)
 
             {:error, valid, _rest} ->
               assert {first, last, text} == {length(valid) + 1, length(valid) + 1, []}
@@ -82,11 +81,11 @@ defmodule Crontab.PropertyTest do
           if NaiveDateTime.after?(next, date) do
             case Scheduler.get_previous_run_date(expression, NaiveDateTime.add(next, -60)) do
               {:ok, previous} -> assert NaiveDateTime.before?(previous, date)
-              @no_compliant_date -> :ok
+              {:error, %NotFoundError{}} -> :ok
             end
           end
 
-        @no_compliant_date ->
+        {:error, %NotFoundError{}} ->
           :ok
       end
     end
@@ -102,11 +101,71 @@ defmodule Crontab.PropertyTest do
           if NaiveDateTime.before?(previous, date) do
             case Scheduler.get_next_run_date(expression, NaiveDateTime.add(previous, 60)) do
               {:ok, next} -> assert NaiveDateTime.after?(next, date)
-              @no_compliant_date -> :ok
+              {:error, %NotFoundError{}} -> :ok
             end
           end
 
-        @no_compliant_date ->
+        {:error, %NotFoundError{}} ->
+          :ok
+      end
+    end
+  end
+
+  setup_all do
+    transitions =
+      for zone <- ~w(Europe/Zurich America/New_York Australia/Lord_Howe),
+          year <- 2015..2026,
+          day <- 0..364,
+          date = Date.add(Date.new!(year, 1, 1), day),
+          offset(date, zone) != offset(Date.add(date, -1), zone),
+          do: {zone, date}
+
+    %{transitions: transitions}
+  end
+
+  property "in a time zone, the next run date matches and no earlier date after the start matches",
+           %{transitions: transitions} do
+    check all expression <- zoned_expression(),
+              start <- zoned_date(transitions),
+              max_runs: 300 do
+      case Scheduler.get_next_run_date(expression, start) do
+        {:ok, next} ->
+          assert DateTime.compare(next, start) != :lt
+          assert DateChecker.matches_date?(expression, next)
+
+          if DateTime.after?(next, start) do
+            case Scheduler.get_previous_run_date(expression, DateTime.add(next, -60)) do
+              {:ok, previous} -> assert DateTime.before?(previous, start)
+              {:error, %NotFoundError{}} -> :ok
+            end
+          end
+
+        {:error, %NotFoundError{}} ->
+          :ok
+      end
+    end
+  end
+
+  property "in a time zone, the previous run date matches and no later date before the start matches",
+           %{transitions: transitions} do
+    check all expression <- zoned_expression(),
+              start <- zoned_date(transitions),
+              max_runs: 300 do
+      start = %{start | second: 0, microsecond: {0, 0}}
+
+      case Scheduler.get_previous_run_date(expression, start) do
+        {:ok, previous} ->
+          assert DateTime.compare(previous, start) != :gt
+          assert DateChecker.matches_date?(expression, previous)
+
+          if DateTime.before?(previous, start) do
+            case Scheduler.get_next_run_date(expression, DateTime.add(previous, 60)) do
+              {:ok, next} -> assert DateTime.after?(next, start)
+              {:error, %NotFoundError{}} -> :ok
+            end
+          end
+
+        {:error, %NotFoundError{}} ->
           :ok
       end
     end
@@ -127,8 +186,10 @@ defmodule Crontab.PropertyTest do
               date <- naive_date_time() do
       first..last//_ = @bounds[interval]
 
-      assert DateChecker.matches_date?(interval, [{:/, :*, divider}], date, []) ==
-               DateChecker.matches_date?(interval, [{:/, {:-, first, last}, divider}], date, [])
+      star = Map.put(%CronExpression{extended: true}, interval, [{:/, :*, divider}])
+      range = Map.put(%CronExpression{extended: true}, interval, [{:/, {:-, first, last}, divider}])
+
+      assert DateChecker.matches_date?(star, date) == DateChecker.matches_date?(range, date)
     end
   end
 
@@ -215,4 +276,31 @@ defmodule Crontab.PropertyTest do
   end
 
   defp minute_date, do: map(naive_date_time(), &%{&1 | second: 0})
+
+  defp offset(date, zone) do
+    utc = DateTime.new!(date, ~T[12:00:00], "Etc/UTC")
+    zoned = DateTime.shift_zone!(utc, zone)
+    zoned.utc_offset + zoned.std_offset
+  end
+
+  # Hours and minutes near the times when clocks change, so that many
+  # matches fall into a gap or a repeated hour.
+  defp zoned_expression do
+    gen all expression <- cron_expression(false),
+            hour <- member_of([expression.hour, [:*], [0], [2], [{:-, 1, 3}]]),
+            minute <- member_of([expression.minute, [:*], [0], [30], [{:/, :*, 15}]]),
+            on_ambiguity <- member_of([[], [:prior], [:subsequent], [:prior, :subsequent]]) do
+      %{expression | hour: hour, minute: minute, year: [:*], on_ambiguity: on_ambiguity}
+    end
+  end
+
+  defp zoned_date(transitions) do
+    gen all {zone, date} <- member_of(transitions),
+            seconds <- integer((-36 * 3600)..(36 * 3600)) do
+      date
+      |> DateTime.new!(~T[12:00:00], "Etc/UTC")
+      |> DateTime.add(seconds)
+      |> DateTime.shift_zone!(zone)
+    end
+  end
 end

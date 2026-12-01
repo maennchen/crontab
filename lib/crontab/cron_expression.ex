@@ -68,20 +68,6 @@ defmodule Crontab.CronExpression do
   @typedoc deprecated: "Use Calendar.[second|minute|hour|day|month|day_of_week|year]/0 instead"
   @type time_unit :: second | minute | hour | day | month | weekday | year
 
-  @type condition(name, time_unit) :: {name, [value(time_unit) | ambiguity_opt]}
-  @type day_condition :: {:day, [day_value() | ambiguity_opt]}
-  @type condition ::
-          condition(:second, Calendar.second())
-          | condition(:minute, Calendar.minute())
-          | condition(:hour, Calendar.hour())
-          | day_condition()
-          | condition(:month, Calendar.month())
-          | condition(:weekday, Calendar.day_of_week())
-          | condition(:year, Calendar.year())
-          | condition(:ambiguity_opts, [ambiguity_opt()])
-
-  @type condition_list :: [condition]
-
   @doc """
   Defines the Cron interval.
 
@@ -182,68 +168,6 @@ defmodule Crontab.CronExpression do
         true -> []
       end
     )
-  end
-
-  @doc """
-  Convert `Crontab.CronExpression` struct to tuple List.
-
-  ## Examples
-
-      iex> Crontab.CronExpression.to_condition_list(%Crontab.CronExpression{
-      ...>   minute: [1],
-      ...>   hour: [2],
-      ...>   day: [3],
-      ...>   month: [4],
-      ...>   weekday: [5],
-      ...>   year: [6]
-      ...> })
-      [
-        {:minute, [1]},
-        {:hour, [2]},
-        {:day, [3]},
-        {:month, [4]},
-        {:weekday, [5]},
-        {:year, [6]},
-        {:ambiguity_opts, []}
-      ]
-
-      iex> Crontab.CronExpression.to_condition_list(%Crontab.CronExpression{
-      ...>   extended: true,
-      ...>   second: [0],
-      ...>   minute: [1],
-      ...>   hour: [2],
-      ...>   day: [3],
-      ...>   month: [4],
-      ...>   weekday: [5],
-      ...>   year: [6]
-      ...> })
-      [
-        {:second, [0]},
-        {:minute, [1]},
-        {:hour, [2]},
-        {:day, [3]},
-        {:month, [4]},
-        {:weekday, [5]},
-        {:year, [6]},
-        {:ambiguity_opts, []}
-      ]
-
-  """
-  @spec to_condition_list(t) :: condition_list
-  def to_condition_list(%__MODULE__{extended: false} = interval) do
-    [
-      {:minute, interval.minute},
-      {:hour, interval.hour},
-      {:day, interval.day},
-      {:month, interval.month},
-      {:weekday, interval.weekday},
-      {:year, interval.year},
-      {:ambiguity_opts, interval.on_ambiguity}
-    ]
-  end
-
-  def to_condition_list(%__MODULE__{} = interval) do
-    [{:second, interval.second} | to_condition_list(%{interval | extended: false})]
   end
 
   defimpl Inspect do
