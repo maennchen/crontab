@@ -257,7 +257,7 @@ defmodule Crontab.DateChecker do
   defp get_interval_value(:day, %{day: day}), do: [day]
 
   defp get_interval_value(:weekday, %{year: year, month: month, day: day}) do
-    day = :calendar.day_of_the_week(year, month, day)
+    {day, 1, 7} = Calendar.ISO.day_of_week(year, month, day, :monday)
 
     if day == 7 do
       [0, 7]
