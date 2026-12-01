@@ -9,6 +9,9 @@ defmodule Crontab.Mixfile do
       app: :crontab,
       version: @version,
       elixir: "~> 1.16",
+      compilers: [:leex, :yecc] ++ Mix.compilers(),
+      leex_options: [error_location: :column, deterministic: true],
+      yecc_options: [deterministic: true],
       build_embedded: Mix.env() == :prod,
       start_permanent: Mix.env() == :prod,
       description: description(),
@@ -54,7 +57,7 @@ defmodule Crontab.Mixfile do
   defp package do
     [
       name: :crontab,
-      files: ["lib", "mix.exs", "README*", "LICENSE*"],
+      files: ["lib", "src/*.xrl", "src/*.yrl", "mix.exs", "README*", "LICENSE*"],
       maintainers: ["Jonatan Männchen"],
       licenses: ["MIT"],
       links: %{"GitHub" => @source_url, "Changelog" => @source_url <> "/releases"}
