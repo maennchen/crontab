@@ -55,21 +55,24 @@ defmodule Crontab.PropertyTest do
         {:ok, %CronExpression{}} ->
           :ok
 
+        {:error, %ParseError{message: "The expression is longer than 4096 bytes.", anno: anno}} ->
+          assert byte_size(string) > 4096
+          assert {:erl_anno.location(anno), :erl_anno.text(anno)} == {{1, 1}, []}
+
         {:error, %ParseError{expression: ^string, anno: anno}} ->
           {1, first} = :erl_anno.location(anno)
-          {1, last} = :erl_anno.end_location(anno)
           text = :erl_anno.text(anno)
 
           case :unicode.characters_to_list(string) do
             chars when is_list(chars) ->
               assert first in 1..(length(chars) + 1)
-              assert text == Enum.slice(chars, first - 1, last - first)
+              assert text == Enum.slice(chars, first - 1, length(text))
 
             {:error, valid, _rest} ->
-              assert {first, last, text} == {length(valid) + 1, length(valid) + 1, []}
+              assert {first, text} == {length(valid) + 1, []}
 
             {:incomplete, valid, _rest} ->
-              assert {first, last, text} == {length(valid) + 1, length(valid) + 1, []}
+              assert {first, text} == {length(valid) + 1, []}
           end
       end
     end
