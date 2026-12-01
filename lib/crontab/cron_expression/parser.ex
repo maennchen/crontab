@@ -243,24 +243,42 @@ defmodule Crontab.CronExpression.Parser do
         clean_value(interval, "-" <> num)
 
       [min, max] ->
-        case {clean_value(interval, min), clean_value(interval, max)} do
-          {{:ok, min_value}, {:ok, max_value}} -> {:ok, {:-, min_value, max_value}}
-          {{:error, _} = error, _} -> error
-          {_, {:error, _} = error} -> error
-        end
+        build_range(whole_string, clean_value(interval, min), clean_value(interval, max))
 
       _ ->
         {:error, "Can't parse #{whole_string} as a range."}
     end
   end
 
+  @spec build_range(
+          binary,
+          {:ok, CronExpression.value()} | {:error, binary},
+          {:ok, CronExpression.value()} | {:error, binary}
+        ) :: {:ok, CronExpression.value()} | {:error, binary}
+  defp build_range(_whole_string, {:ok, min_value}, {:ok, max_value})
+       when is_integer(min_value) and is_integer(max_value), do: {:ok, {:-, min_value, max_value}}
+
+  defp build_range(_whole_string, {:error, _} = error, _max_result), do: error
+  defp build_range(_whole_string, _min_result, {:error, _} = error), do: error
+
+  defp build_range(whole_string, {:ok, min_value}, {:ok, max_value})
+       when not is_integer(min_value) or not is_integer(max_value),
+       do: {:error, "Can't parse #{whole_string} as a range."}
+
   defp tokenize(interval, :single_value, value) do
     clean_value(interval, value)
   end
 
   defp tokenize(interval, :complex_divider, value) do
-    [base, divider] = String.split(value, "/")
+    case String.split(value, "/") do
+      [base, divider] -> tokenize_step(interval, base, divider)
+      [_base, _divider, _extra | _rest] -> {:error, "Can't parse #{value} as a step."}
+    end
+  end
 
+  @spec tokenize_step(CronExpression.interval(), binary, binary) ::
+          {:ok, CronExpression.value()} | {:error, binary}
+  defp tokenize_step(interval, base, divider) do
     # Range increments apply to *, positive single integers, or ranges in <start>-<end> format
     range_tokenization_result = tokenize(interval, :-, base)
     other_tokenization_result = tokenize(interval, base)
@@ -268,11 +286,14 @@ defmodule Crontab.CronExpression.Parser do
 
     case {range_tokenization_result, other_tokenization_result, integer_divider} do
       # Invalid increment
+      {_, _, :error} ->
+        {:error, "Can't parse #{divider} as increment."}
+
       {_, _, {_clean_divider, remainder}} when remainder != "" ->
         {:error, "Can't parse #{divider} as increment."}
 
-      # Zero increment
-      {_, _, {0, ""}} ->
+      # Zero or negative increment
+      {_, _, {clean_divider, ""}} when clean_divider <= 0 ->
         {:error, "Can't parse #{divider} as increment."}
 
       # Found range in <start>-<end> format
@@ -284,9 +305,13 @@ defmodule Crontab.CronExpression.Parser do
         {:ok, {:/, :*, clean_divider}}
 
       # Found single simple integer
-      {{:error, _}, {:ok, num}, {clean_divider, ""}} ->
+      {{:error, _}, {:ok, num}, {clean_divider, ""}} when is_integer(num) ->
         max_value = max_value_for_interval(interval)
         tokenize(interval, :complex_divider, "#{num}-#{max_value}/#{clean_divider}")
+
+      {{:error, _}, {:ok, non_integer_base}, {_clean_divider, ""}}
+      when not is_integer(non_integer_base) ->
+        {:error, "Can't parse #{base} as the start of a step."}
 
       # No valid range or single postive integer found
       {{:error, _} = error, _, _} ->
@@ -389,8 +414,14 @@ defmodule Crontab.CronExpression.Parser do
            {:ok, number} <- check_within_range(number, "day of month", @day_of_month_values) do
         {:ok, {:W, number}}
       else
-        {:error, reason} -> {:error, reason}
-        :error -> {:error, "Can't parse #{value} as interval day."}
+        {:error, reason} ->
+          {:error, reason}
+
+        {number, _remainder} when is_integer(number) ->
+          {:error, "Can't parse #{value} as interval day."}
+
+        :error ->
+          {:error, "Can't parse #{value} as interval day."}
       end
     else
       clean_integer_within_range(value, "day of month", @day_of_month_values)

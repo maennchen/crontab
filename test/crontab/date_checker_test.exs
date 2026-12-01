@@ -82,6 +82,13 @@ defmodule Crontab.DateCheckerTest do
     assert matches_date?(:day, [{:offset, 1}], ~U[2003-02-28 12:00:00Z], []) == false
   end
 
+  test "weekday matches dates before year 0" do
+    sunday = NaiveDateTime.new!(-99, 12, 1, 0, 0, 0)
+
+    assert matches_date?(:weekday, [0], sunday, []) == true
+    assert matches_date?(:weekday, [1], sunday, []) == false
+  end
+
   test "fail on @reboot" do
     base_date = ~N[2003-04-17 04:04:08]
 

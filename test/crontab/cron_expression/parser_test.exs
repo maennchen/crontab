@@ -419,6 +419,43 @@ defmodule Crontab.CronExpression.ParserTest do
     assert parse("* * L-0 * *") == {:error, "Can't parse 0 as day of month offset."}
   end
 
+  test "range with a non-numeric bound gives error" do
+    assert parse("* * 1-L * *") == {:error, "Can't parse 1-L as a range."}
+    assert parse("* * L-3W * *") == {:error, "Can't parse L-3W as a range."}
+    assert parse("* * LW-5 * *") == {:error, "Can't parse LW-5 as a range."}
+    assert parse("* * * * 1-5L") == {:error, "Can't parse 1-5L as a range."}
+  end
+
+  test "step with a non-numeric start gives error" do
+    assert parse("* * L/2 * *") == {:error, "Can't parse L as the start of a step."}
+    assert parse("* * L-3/2 * *") == {:error, "Can't parse L-3 as the start of a step."}
+    assert parse("* * 3W/2 * *") == {:error, "Can't parse 3W as the start of a step."}
+    assert parse("* * * * 5L/2") == {:error, "Can't parse 5L as the start of a step."}
+    assert parse("* * * * 5#2/2") == {:error, "Can't parse 5#2 as the start of a step."}
+  end
+
+  test "step with more than one divider gives error" do
+    assert parse("* * */2/3 * *") == {:error, "Can't parse */2/3 as a step."}
+    assert parse("// * * * *") == {:error, "Can't parse // as a step."}
+  end
+
+  test "step with an empty or negative increment gives error" do
+    assert parse("*/ * * * *") == {:error, "Can't parse  as increment."}
+    assert parse("1-5/ * * * *") == {:error, "Can't parse  as increment."}
+    assert parse("*/-3 * * * *") == {:error, "Can't parse -3 as increment."}
+  end
+
+  test "nearest weekday with a non-numeric day gives error" do
+    assert parse("* * 0*W * *") == {:error, "Can't parse 0*W as interval day."}
+    assert parse("* * 0LW * *") == {:error, "Can't parse 0LW as interval day."}
+  end
+
+  test "L in month and weekday ranges and steps stays numeric" do
+    assert {:ok, %{month: [{:-, 1, 12}]}} = parse("* * * 1-L *")
+    assert {:ok, %{month: [{:/, {:-, 12, 12}, 2}]}} = parse("* * * L/2 *")
+    assert {:ok, %{weekday: [{:-, 1, 7}]}} = parse("* * * * 1-L")
+  end
+
   describe "parse/2 non-range step value" do
     setup do: %{now: ~N[2024-01-01 00:00:01]}
 

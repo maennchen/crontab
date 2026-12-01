@@ -194,11 +194,11 @@ defmodule Crontab.DateChecker do
   end
 
   defp matches_specific_date?(:weekday, _, {:L, weekday}, execution_date, _) do
-    DateHelper.last_weekday(execution_date, weekday) == execution_date.day
+    DateHelper.last_weekday(execution_date, iso_weekday(weekday)) == execution_date.day
   end
 
   defp matches_specific_date?(:weekday, _, {:"#", weekday, n}, execution_date, _) do
-    DateHelper.nth_weekday(execution_date, weekday, n) == execution_date.day
+    DateHelper.nth_weekday(execution_date, iso_weekday(weekday), n) == execution_date.day
   end
 
   defp matches_specific_date?(:day, _, {:W, :L}, execution_date, _) do
@@ -257,7 +257,7 @@ defmodule Crontab.DateChecker do
   defp get_interval_value(:day, %{day: day}), do: [day]
 
   defp get_interval_value(:weekday, %{year: year, month: month, day: day}) do
-    day = :calendar.day_of_the_week(year, month, day)
+    {day, 1, 7} = Calendar.ISO.day_of_week(year, month, day, :monday)
 
     if day == 7 do
       [0, 7]
@@ -274,4 +274,8 @@ defmodule Crontab.DateChecker do
   defp step_start(:day), do: 1
   defp step_start(:month), do: 1
   defp step_start(_interval), do: 0
+
+  @spec iso_weekday(0..7) :: Calendar.day_of_week()
+  defp iso_weekday(0), do: 7
+  defp iso_weekday(weekday) when weekday in 1..7, do: weekday
 end
