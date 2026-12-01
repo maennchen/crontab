@@ -29,13 +29,7 @@ defmodule Crontab.Mixfile do
       deps: deps(),
       docs: docs(),
       test_coverage: [tool: ExCoveralls],
-      dialyzer:
-        [plt_add_apps: [:ecto]] ++
-          if (System.get_env("DIALYZER_PLT_PRIV") || "false") in ["1", "true"] do
-            [plt_file: {:no_warn, "priv/plts/dialyzer.plt"}]
-          else
-            []
-          end
+      dialyzer: [plt_add_apps: [:ecto]]
     ]
   end
 
