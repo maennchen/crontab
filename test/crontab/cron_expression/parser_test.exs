@@ -174,6 +174,15 @@ defmodule Crontab.CronExpression.ParserTest do
               }}
   end
 
+  test "special expressions keep the ambiguity options" do
+    for name <- ~w(@reboot @yearly @annually @monthly @weekly @daily @midnight @hourly @minutely @secondly) do
+      {:ok, special} = parse(name)
+
+      assert parse(name, false, [:prior, :subsequent]) ==
+               {:ok, %{special | on_ambiguity: [:prior, :subsequent]}}
+    end
+  end
+
   test ~s(parse \"1 2 3 4 5 6 7\" gives error) do
     assert_parse_error("1 2 3 4 5 6 7", "            ^", "Too many fields. The expression can have at most 6 fields.")
   end
