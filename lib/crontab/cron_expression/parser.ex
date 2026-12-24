@@ -316,9 +316,9 @@ defmodule Crontab.CronExpression.Parser do
   end
 
   @spec build(tuple, charlist, CronExpression.t()) :: {:ok, CronExpression.t()} | error
-  defp build({:special, span, name}, chars, _base) do
+  defp build({:special, span, name}, chars, base) do
     case Map.fetch(@specials, name) do
-      {:ok, cron_expression} -> {:ok, cron_expression}
+      {:ok, cron_expression} -> {:ok, %{cron_expression | on_ambiguity: base.on_ambiguity}}
       :error -> {:error, span, "#{text(chars, span)} is not a known special expression."}
     end
   end
